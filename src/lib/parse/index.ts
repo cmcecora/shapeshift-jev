@@ -19,6 +19,7 @@ import { completeTimezone, parseTimezone, type TimezoneData } from "./timezone";
 import { completeRandom, parseRandom, type RandomData } from "./random";
 import { completeGoal, parseGoal, type GoalData } from "./goal";
 import { completeAppointment, parseAppointment, type AppointmentData } from "./appointment";
+import { completePayment, parsePayment, type PaymentData } from "./payment";
 
 export type ParsedMap = {
   event: EventData;
@@ -40,6 +41,7 @@ export type ParsedMap = {
   random: RandomData;
   goal: GoalData;
   appointment: AppointmentData;
+  payment: PaymentData;
   note: NoteData;
 };
 
@@ -70,6 +72,7 @@ export const parsers: { [K in CardIntent]: Parser<K> } = {
   random: { parse: (t) => parseRandom(t), complete: completeRandom },
   goal: { parse: (t) => parseGoal(t), complete: completeGoal },
   appointment: { parse: (t, c) => parseAppointment(t, c.ref), complete: completeAppointment },
+  payment: { parse: (t) => parsePayment(t), complete: completePayment },
   note: { parse: (t) => parseNote(t), complete: completeNote },
 };
 
