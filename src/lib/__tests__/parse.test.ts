@@ -266,6 +266,7 @@ import { parseGoal } from "@/lib/parse/goal";
 import { parseAppointment } from "@/lib/parse/appointment";
 import { parseInsurance } from "@/lib/parse/insurance";
 import { parseDocuments } from "@/lib/parse/documents";
+import { parseSymptoms, TOPICS } from "@/lib/parse/symptoms";
 import { formatCardNumber, formatExpiry, luhn, parsePayment } from "@/lib/parse/payment";
 
 describe("countdown", () => {
@@ -373,4 +374,21 @@ describe("documents", () => {
   test("id only", () => expect(parseDocuments("upload id")).toEqual({ id: true, script: false }));
   test("script only", () => expect(parseDocuments("upload doctor's order")).toEqual({ id: false, script: true }));
   test("generic shows both", () => expect(parseDocuments("upload documents")).toEqual({ id: true, script: true }));
+});
+
+describe("symptoms", () => {
+  test("tired → anemia, thyroid, vitamins", () => {
+    const d = parseSymptoms("always tired");
+    expect(d.topics.map((t) => t.id)).toEqual(["fatigue"]);
+    expect(d.tests.map((t) => t.name)).toContain("Thyroid panel");
+  });
+  test("several topics merge without duplicates", () => {
+    const names = parseSymptoms("tired and always cold").tests.map((t) => t.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+  test("emergency", () => expect(parseSymptoms("chest pain and sweating")).toMatchObject({ emergency: true, crisis: false }));
+  test("crisis", () => expect(parseSymptoms("i want to die").crisis).toBe(true));
+  test("every suggested test opens the right booking", () => {
+    for (const t of TOPICS.flatMap((x) => x.tests)) expect(parseAppointment(`book a ${t.name.toLowerCase()}`).test).toBe(t.name);
+  });
 });

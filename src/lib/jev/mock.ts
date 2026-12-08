@@ -5,6 +5,7 @@ import { TEST_RE } from "@/lib/parse/appointment";
 import { INSURANCE_PAY_RE, SELF_PAY_RE } from "@/lib/parse/payment";
 import { CARRIER_RE } from "@/lib/parse/insurance";
 import { ID_RE, SCRIPT_RE, UPLOAD_RE } from "@/lib/parse/documents";
+import { EMERGENCY_RE, symptomScore } from "@/lib/parse/symptoms";
 import {
   type Answer,
   type CardIntent,
@@ -108,6 +109,9 @@ function intentScores(raw: string): Scores {
   if (has(UPLOAD_RE, t) && /\binsurance\b/.test(t)) add("insurance", 1.5);
   else if (has(UPLOAD_RE, t) && (docWords || has(/\b(documents?|files?|paperwork)\b/, t))) add("documents", 7.5);
   else if (has(SCRIPT_RE, t) || /^(upload|attach)\b/.test(t)) add("documents", 6);
+  // Symptom or condition search: "always tired", "test for diabetes", "check my cholesterol"
+  const sym = symptomScore(t);
+  if (sym) add("symptoms", sym);
   const listSeps = (t.match(/,|\band\b|&|\n/g) ?? []).length;
   if (listSeps >= 2) add("todo", 4);
   else if (listSeps === 1 && has(/^(buy|get|todo|to do|groceries)\b/, t)) add("todo", 3);
@@ -159,6 +163,15 @@ function intentScores(raw: string): Scores {
     s.timer = Math.min(s.timer ?? 0, 1);
     s.todo = Math.min(s.todo ?? 0, 2);
   }
+  // An explicit booking ("book a thyroid panel") beats the search; emergencies beat everything.
+  if ((s.symptoms ?? 0) && !has(EMERGENCY_RE, t) && has(/\b(book|booking|schedule|appointments?|appts?)\b/, t)) s.symptoms = Math.min(s.symptoms ?? 0, 3);
+  if ((s.symptoms ?? 0) >= 7.5) {
+    s.appointment = Math.min(s.appointment ?? 0, 4);
+    s.reminder = Math.min(s.reminder ?? 0, 3);
+    s.habit = Math.min(s.habit ?? 0, 2);
+    s.note = Math.min(s.note ?? 0, 2);
+  }
+  if ((s.symptoms ?? 0) >= 9) for (const k of INTENT_KEYS) if (k !== "symptoms") s[k] = Math.min(s[k] ?? 0, 2);
   if ((s.goal ?? 0) >= 4.5) s.calc = Math.min(s.calc ?? 0, 1);
   return s;
 }

@@ -22,13 +22,17 @@ const FULL_EXAMPLES = [
 
 /** Only phrases the medical cards understand today. */
 const MEDICAL_EXAMPLES = [
+  "always tired and cold all the time",
   "book a lipid panel tomorrow near 10007",
+  "test for diabetes",
   "schedule an mri friday 9am",
   "blood work at labcorp next monday",
   "self pay $95",
   "aetna member id W123456789",
   "upload my id and doctor's order",
   "covid test near brooklyn",
+  "fever and sore throat",
+  "check my cholesterol",
   "pay with insurance",
   "upload insurance card",
   "remind me to fast before my blood test",

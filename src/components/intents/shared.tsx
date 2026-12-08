@@ -7,7 +7,7 @@ import { spring, tween } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 /** Lets a card write back into the main input — the text stays the source of truth. */
-export const DraftContext = createContext<{ append: (snippet: string) => void } | null>(null);
+export const DraftContext = createContext<{ append: (snippet: string) => void; replace: (text: string) => void } | null>(null);
 
 const placeholderClass =
   "inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-line-strong px-2.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground";
