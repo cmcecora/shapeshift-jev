@@ -38,6 +38,16 @@ const EXAMPLES: [string, string][] = [
   ["random number 1-100", "random"],
   ["read 12 books this year, 4 done", "goal"],
   ["4 of 10 workouts", "goal"],
+  ["book a cbc test friday 9am near 10007", "appointment"],
+  ["lipid panel tomorrow morning", "appointment"],
+  ["schedule an mri next week", "appointment"],
+  ["blood work friday self pay", "appointment"],
+  ["book a lab appointment", "appointment"],
+  ["book", "appointment"],
+  ["appointment", "appointment"],
+  ["schedule", "appointment"],
+  ["schedule a call with priya friday", "event"],
+  ["book a table for dinner friday", "event"],
 ];
 
 describe("mock classifier", () => {
