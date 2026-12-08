@@ -265,6 +265,7 @@ import { parseRandom, rollRandom } from "@/lib/parse/random";
 import { parseGoal } from "@/lib/parse/goal";
 import { parseAppointment } from "@/lib/parse/appointment";
 import { parseInsurance } from "@/lib/parse/insurance";
+import { parseDocuments } from "@/lib/parse/documents";
 import { formatCardNumber, formatExpiry, luhn, parsePayment } from "@/lib/parse/payment";
 
 describe("countdown", () => {
@@ -366,4 +367,10 @@ describe("insurance", () => {
   test("holder name", () => expect(parseInsurance("cigna policy holder jane doe")).toMatchObject({ holder: "Jane Doe", relationship: "other" }));
   test("spouse", () => expect(parseInsurance("my wife's united healthcare").relationship).toBe("spouse"));
   test("zip is not an id", () => expect(parseInsurance("insurance 10013").memberId).toBeNull());
+});
+
+describe("documents", () => {
+  test("id only", () => expect(parseDocuments("upload id")).toEqual({ id: true, script: false }));
+  test("script only", () => expect(parseDocuments("upload doctor's order")).toEqual({ id: false, script: true }));
+  test("generic shows both", () => expect(parseDocuments("upload documents")).toEqual({ id: true, script: true }));
 });

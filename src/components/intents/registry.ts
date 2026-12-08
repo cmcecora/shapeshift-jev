@@ -12,6 +12,7 @@ import {
   CreditCard,
   Coffee,
   Contact,
+  FileUp,
   Focus,
   Link2,
   Lock,
@@ -42,6 +43,7 @@ import { AppointmentCard } from "./AppointmentCard";
 import { CalcCard } from "./CalcCard";
 import { PaymentCard } from "./PaymentCard";
 import { InsuranceCard } from "./InsuranceCard";
+import { DocumentsCard } from "./DocumentsCard";
 import { CountdownCard } from "./CountdownCard";
 import { GoalCard } from "./GoalCard";
 import { RandomCard } from "./RandomCard";
@@ -286,6 +288,15 @@ export const registry: Registry = {
     headerLabel: () => "Insurance info",
     summary: (d) => [d.carrier || "Insurance", d.memberId && `ID ${d.memberId}`].filter(Boolean).join(" · "),
     Component: InsuranceCard,
+  },
+  documents: {
+    label: "Documents",
+    example: "upload my id and doctor's order",
+    icon: FileUp,
+    signals: [],
+    headerLabel: (_s, d) => (d.id && d.script ? "Upload documents" : d.id ? "Upload your ID" : "Upload doctor's script"),
+    summary: (d) => [d.id && "ID", d.script && "Doctor's script"].filter(Boolean).join(" + "),
+    Component: DocumentsCard,
   },
   note: {
     label: "Note",

@@ -21,6 +21,7 @@ import { completeGoal, parseGoal, type GoalData } from "./goal";
 import { completeAppointment, parseAppointment, type AppointmentData } from "./appointment";
 import { completePayment, parsePayment, type PaymentData } from "./payment";
 import { completeInsurance, parseInsurance, type InsuranceData } from "./insurance";
+import { completeDocuments, parseDocuments, type DocumentsData } from "./documents";
 
 export type ParsedMap = {
   event: EventData;
@@ -44,6 +45,7 @@ export type ParsedMap = {
   appointment: AppointmentData;
   payment: PaymentData;
   insurance: InsuranceData;
+  documents: DocumentsData;
   note: NoteData;
 };
 
@@ -76,6 +78,7 @@ export const parsers: { [K in CardIntent]: Parser<K> } = {
   appointment: { parse: (t, c) => parseAppointment(t, c.ref), complete: completeAppointment },
   payment: { parse: (t) => parsePayment(t), complete: completePayment },
   insurance: { parse: (t) => parseInsurance(t), complete: completeInsurance },
+  documents: { parse: (t) => parseDocuments(t), complete: completeDocuments },
   note: { parse: (t) => parseNote(t), complete: completeNote },
 };
 

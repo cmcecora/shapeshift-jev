@@ -56,6 +56,12 @@ const EXAMPLES: [string, string][] = [
   ["aetna", "insurance"],
   ["blue cross member id XYZ123456", "insurance"],
   ["cigna policy holder jane doe", "insurance"],
+  ["upload id", "documents"],
+  ["upload doctor's order", "documents"],
+  ["upload doctor script", "documents"],
+  ["upload insurance", "insurance"],
+  ["upload insurance card", "insurance"],
+  ["prescription", "documents"],
 ];
 
 describe("mock classifier", () => {
