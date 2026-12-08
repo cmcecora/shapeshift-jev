@@ -30,6 +30,7 @@ export const questions = {
     random: "Asking for a random result: rolling dice, flipping a coin, a random number or letting chance pick",
     goal: "Tracking progress toward a numeric target, such as 4 of 12 books read or money saved",
     appointment: "Booking a medical lab test, blood work or imaging scan, e.g. 'book a cbc test friday'",
+    payment: "Paying for a test or visit: self-pay, paying with insurance, or entering card details at checkout",
     note: "Writing a thought, idea or note that is none of the above",
     none: "Too short, unclear or unfinished to tell yet",
   }),

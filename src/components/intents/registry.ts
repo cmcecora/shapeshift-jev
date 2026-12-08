@@ -9,10 +9,12 @@ import {
   CalendarDays,
   Calculator,
   CircleAlert,
+  CreditCard,
   Coffee,
   Contact,
   Focus,
   Link2,
+  Lock,
   ListChecks,
   Palette,
   Repeat,
@@ -37,6 +39,7 @@ import { formatIn } from "@/lib/parse/timezone";
 import type { GatedSignals } from "@/lib/signals";
 import { AppointmentCard } from "./AppointmentCard";
 import { CalcCard } from "./CalcCard";
+import { PaymentCard } from "./PaymentCard";
 import { CountdownCard } from "./CountdownCard";
 import { GoalCard } from "./GoalCard";
 import { RandomCard } from "./RandomCard";
@@ -262,6 +265,16 @@ export const registry: Registry = {
         .filter(Boolean)
         .join(" · "),
     Component: AppointmentCard,
+  },
+  payment: {
+    label: "Payment",
+    example: "self pay $95",
+    icon: CreditCard,
+    signals: [],
+    headerLabel: (_s, d) => (d.mode === "insurance" ? "Checkout · Insurance" : "Checkout · Self pay"),
+    badges: () => [{ id: "demo", label: "Demo, no charge", icon: Lock, tone: "brand" }],
+    summary: (d) => [d.mode === "insurance" ? "Pay with insurance" : "Self pay", d.amount !== null && `$${d.amount}`, d.test].filter(Boolean).join(" · "),
+    Component: PaymentCard,
   },
   note: {
     label: "Note",

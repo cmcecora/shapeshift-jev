@@ -2,6 +2,7 @@ import { completenessFor } from "@/lib/parse";
 import { REFERENCE_RE } from "@/lib/parse/color";
 import { ZONES } from "@/lib/parse/timezone";
 import { TEST_RE } from "@/lib/parse/appointment";
+import { INSURANCE_PAY_RE, SELF_PAY_RE } from "@/lib/parse/payment";
 import {
   type Answer,
   type CardIntent,
@@ -94,6 +95,9 @@ function intentScores(raw: string): Scores {
   if (has(TEST_RE, t)) add("appointment", 6);
   if (!social && has(/\b(book|booking|appointments?|appts?)\b/, t)) add("appointment", 6.5);
   else if (!social && has(/\bschedul(e|ing)\b/, t)) add("appointment", 5.5);
+  // Payment: "self pay", "pay with insurance", "checkout", "credit card"
+  if (has(SELF_PAY_RE, t) || has(INSURANCE_PAY_RE, t)) add("payment", 7);
+  else if (has(/\b(checkout|check out|payment|pay now|credit card|debit card|card details)\b/, t)) add("payment", 6);
   const listSeps = (t.match(/,|\band\b|&|\n/g) ?? []).length;
   if (listSeps >= 2) add("todo", 4);
   else if (listSeps === 1 && has(/^(buy|get|todo|to do|groceries)\b/, t)) add("todo", 3);
@@ -136,6 +140,8 @@ function intentScores(raw: string): Scores {
     s.convert = Math.min(s.convert ?? 0, 1);
   }
   if ((s.appointment ?? 0) >= 6) {
+    // "blood work friday self pay" is still a booking; the booking card has the payment toggle.
+    s.payment = Math.min(s.payment ?? 0, 3);
     s.event = Math.min(s.event ?? 0, 2);
     s.timer = Math.min(s.timer ?? 0, 1);
     s.todo = Math.min(s.todo ?? 0, 2);

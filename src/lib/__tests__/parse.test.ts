@@ -264,6 +264,7 @@ import { dayShift, formatIn, parseTimezone, wallTimeToInstant } from "@/lib/pars
 import { parseRandom, rollRandom } from "@/lib/parse/random";
 import { parseGoal } from "@/lib/parse/goal";
 import { parseAppointment } from "@/lib/parse/appointment";
+import { formatCardNumber, formatExpiry, luhn, parsePayment } from "@/lib/parse/payment";
 
 describe("countdown", () => {
   test("days until christmas", () => expect(parseCountdown("days until christmas", REF)).toMatchObject({ title: "Christmas", days: 94 }));
@@ -341,4 +342,18 @@ describe("appointment", () => {
     }));
   test("unknown company after at", () => expect(parseAppointment("blood test at city diagnostics tomorrow", REF).company).toBe("City Diagnostics"));
   test("no test yet", () => expect(parseAppointment("book an appointment", REF).test).toBeNull());
+});
+
+describe("payment", () => {
+  test("self pay with amount", () => expect(parsePayment("self pay $95 for cbc")).toMatchObject({ mode: "self_pay", amount: 95, test: "Complete blood count (CBC)" }));
+  test("pay with insurance", () => expect(parsePayment("pay with my insurance").mode).toBe("insurance"));
+  test("card formatting", () => {
+    expect(formatCardNumber("4242424242424242")).toBe("4242 4242 4242 4242");
+    expect(formatCardNumber("378282246310005")).toBe("3782 822463 10005");
+    expect(formatExpiry("1230")).toBe("12 / 30");
+  });
+  test("luhn", () => {
+    expect(luhn("4242424242424242")).toBe(true);
+    expect(luhn("4242424242424241")).toBe(false);
+  });
 });

@@ -48,6 +48,10 @@ const EXAMPLES: [string, string][] = [
   ["schedule", "appointment"],
   ["schedule a call with priya friday", "event"],
   ["book a table for dinner friday", "event"],
+  ["self pay", "payment"],
+  ["self-pay $95", "payment"],
+  ["pay with insurance", "payment"],
+  ["checkout", "payment"],
 ];
 
 describe("mock classifier", () => {
