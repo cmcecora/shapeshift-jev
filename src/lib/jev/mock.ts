@@ -4,6 +4,7 @@ import { ZONES } from "@/lib/parse/timezone";
 import { TEST_RE } from "@/lib/parse/appointment";
 import { INSURANCE_PAY_RE, SELF_PAY_RE } from "@/lib/parse/payment";
 import { CARRIER_RE } from "@/lib/parse/insurance";
+import { ID_RE, SCRIPT_RE, UPLOAD_RE } from "@/lib/parse/documents";
 import {
   type Answer,
   type CardIntent,
@@ -102,6 +103,11 @@ function intentScores(raw: string): Scores {
   // Insurance info: "insurance", a carrier name, "member id", "policy holder"
   if (has(/\b(insurance|insured|member id|policy ?holder|group (number|#|no))\b/, t)) add("insurance", 6.5);
   if (has(CARRIER_RE, t)) add("insurance", 6.5);
+  // Documents: "upload id", "doctor's order", "prescription". An insurance card upload belongs to insurance.
+  const docWords = has(ID_RE, t.replace(/\bmember id\b/g, "")) || has(SCRIPT_RE, t);
+  if (has(UPLOAD_RE, t) && /\binsurance\b/.test(t)) add("insurance", 1.5);
+  else if (has(UPLOAD_RE, t) && (docWords || has(/\b(documents?|files?|paperwork)\b/, t))) add("documents", 7.5);
+  else if (has(SCRIPT_RE, t) || /^(upload|attach)\b/.test(t)) add("documents", 6);
   const listSeps = (t.match(/,|\band\b|&|\n/g) ?? []).length;
   if (listSeps >= 2) add("todo", 4);
   else if (listSeps === 1 && has(/^(buy|get|todo|to do|groceries)\b/, t)) add("todo", 3);

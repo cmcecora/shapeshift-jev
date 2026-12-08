@@ -7,6 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CARRIERS, type InsuranceData, type Relationship } from "@/lib/parse/insurance";
 import { Field } from "./shared";
 import type { CardProps } from "./types";
+import { UploadSlot } from "./UploadSlot";
 
 const LF = "#4a2d9c";
 
@@ -114,8 +115,13 @@ export function InsuranceCard({ data, interactive }: CardProps<InsuranceData>) {
         )}
       </Field>
 
-      <Field index={3} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-        <Lock className="size-3.5" aria-hidden /> Demo: these details stay in this page and are never sent.
+      <Field index={3} className="flex flex-col gap-3">
+        <UploadSlot label="Front of Insurance Card" prompt="Tap here to upload a photo of the front of your card" info="The side with your name and member ID." />
+        <UploadSlot label="Back of Insurance Card" prompt="Tap here to upload a photo of the back of your card" info="The side with claims addresses and phone numbers." />
+      </Field>
+
+      <Field index={4} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+        <Lock className="size-3.5" aria-hidden /> Demo: these details and photos stay in this page and are never sent.
       </Field>
     </fieldset>
   );
