@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { registry } from "@/components/intents/registry";
 import { useDemoScript } from "@/hooks/useDemoScript";
 import { useIntent } from "@/hooks/useIntent";
+import { restrict, useMode } from "@/lib/mode";
+import { ModeToggle } from "./ModeToggle";
 import { activeIntent, type DecideMemory, decide, force, initialMemory, promote } from "@/lib/decide";
 import type { CardIntent, IntentResult } from "@/lib/jev/types";
 import { spring, tween } from "@/lib/motion";
@@ -70,7 +72,10 @@ export function Shapeshift() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [text, setText] = useState("");
-  const { result, resultText, status, hud } = useIntent(text);
+  const mode = useMode();
+  const { result: rawResult, resultText, status, hud } = useIntent(text);
+  // Medical mode hides the non-healthcare cards; the classifier itself is unchanged.
+  const result = useMemo(() => restrict(rawResult, mode), [rawResult, mode]);
 
   const [mem, setMem] = useState<DecideMemory>(initialMemory);
   const [gated, setGated] = useState<GatedSignals>(neutralGated);
@@ -296,7 +301,7 @@ export function Shapeshift() {
               enterKeyHint="done"
               className="relative z-[1] h-8 w-full bg-transparent pe-6 text-[22px] leading-8 font-[450] tracking-[-0.01em] text-foreground caret-brand outline-none"
             />
-            {text === "" && <CyclingPlaceholder />}
+            {text === "" && <CyclingPlaceholder key={mode} mode={mode} />}
             <span
               aria-hidden
               className={cn(
@@ -326,7 +331,7 @@ export function Shapeshift() {
           </AnimatePresence>
         </MorphContainer>
 
-        <FirstRunHint show={!intent && ui.kind !== "choose" && saved.length === 0 && !flags.demo} />
+        <FirstRunHint mode={mode} show={!intent && ui.kind !== "choose" && saved.length === 0 && !flags.demo} />
 
         <IntentChips
           options={ui.kind === "choose" ? ui.options : null}
@@ -345,7 +350,8 @@ export function Shapeshift() {
         </div>
       </main>
 
-      <IntentPalette open={paletteOpen} onOpenChange={setPaletteOpen} onPick={pick} />
+      <ModeToggle mode={mode} />
+      <IntentPalette mode={mode} open={paletteOpen} onOpenChange={setPaletteOpen} onPick={pick} />
       <LatencyHud {...hud} large={flags.demo} />
       {flags.debug && <DebugPanel result={result} mem={mem} gated={gated} />}
     </MotionConfig>
