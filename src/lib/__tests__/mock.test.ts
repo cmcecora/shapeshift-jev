@@ -3,6 +3,7 @@ import { mockClassify, MOCK_QUESTION_COUNT } from "@/lib/jev/mock";
 import { QUESTION_COUNT } from "@/lib/jev/questions";
 import { rawState } from "@/lib/decide";
 import { intentResultSchema } from "@/lib/jev/types";
+import { restrict } from "@/lib/mode";
 
 const EXAMPLES: [string, string][] = [
   ["dinner with priya friday 8pm", "event"],
@@ -73,6 +74,13 @@ describe("mock classifier", () => {
       expect(r.intent.value).toBe(intent as never);
       expect(rawState(r)).toEqual({ kind: "committed", intent } as never);
     });
+  }
+  test("medical mode hides non-healthcare cards", () => {
+    expect(rawState(restrict(mockClassify("dinner with priya friday 8pm"), "medical"))).toEqual({ kind: "input" });
+    expect(rawState(restrict(mockClassify("25 min focus"), "medical"))).toEqual({ kind: "input" });
+  });
+  for (const t of ["book a lipid panel tomorrow near 10007", "self pay $95", "aetna member id W123456789", "upload my id", "remind me to fast before my blood test"]) {
+    test(`medical mode keeps: ${t}`, () => expect(rawState(restrict(mockClassify(t), "medical")).kind).toBe("committed"));
   }
   test("short text → none", () => expect(mockClassify("a").intent.value).toBe("none"));
   test("on zoom → video_call", () => expect(mockClassify("dinner with priya friday 8pm on zoom").signals.eventMode.value).toBe("video_call"));
