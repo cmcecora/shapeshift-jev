@@ -1,3 +1,4 @@
+import { medicarePrice, type MedicarePrice } from "@/lib/prices";
 import { TEST_RE, TESTS } from "./appointment";
 
 /**
@@ -19,19 +20,23 @@ export const SELF_PAY: Record<string, [number, number]> = {
 
 export const PRICE_RE = /\b(how much|price|prices|pricing|cost|costs|cheap(est)?|afford(able)?|expensive|fee|fees)\b/;
 
-export type PriceLine = { name: string; range: [number, number] | null };
-export type PriceData = { tests: PriceLine[]; total: [number, number] | null };
+export type PriceLine = { name: string; range: [number, number] | null; medicare: MedicarePrice | null };
+export type PriceData = { tests: PriceLine[]; total: [number, number] | null; medicareTotal: number | null };
 
 export function parsePrice(text: string): PriceData {
   const t = text.toLowerCase();
   const names = TESTS.filter((d) => d.re.test(t)).map((d) => d.name);
   // "Blood work" is the catch-all; drop it when a specific test is also named.
   const specific = names.length > 1 ? names.filter((n) => n !== "Blood work") : names;
-  const tests = specific.map((name) => ({ name, range: SELF_PAY[name] ?? null }));
+  const tests = specific.map((name) => ({ name, range: SELF_PAY[name] ?? null, medicare: medicarePrice(name) }));
   const priced = tests.filter((x) => x.range);
   const total: [number, number] | null =
-    priced.length > 1 && priced.length === tests.length ? [priced.reduce((a, x) => a + x.range![0], 0), priced.reduce((a, x) => a + x.range![1], 0)] : null;
-  return { tests, total };
+    priced.length > 1 && priced.length === tests.length
+      ? [priced.reduce((a, x) => a + x.range![0], 0), priced.reduce((a, x) => a + x.range![1], 0)]
+      : null;
+  const medicareTotal =
+    tests.length > 1 && tests.every((x) => x.medicare) ? Math.round(tests.reduce((a, x) => a + x.medicare!.amount * 100, 0)) / 100 : null;
+  return { tests, total, medicareTotal };
 }
 
 export function completePrice(d: PriceData) {
