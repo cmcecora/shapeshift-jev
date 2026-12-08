@@ -23,6 +23,7 @@ export const INTENT_KEYS = [
   "payment",
   "insurance",
   "documents",
+  "symptoms",
   "note",
   "none",
 ] as const;

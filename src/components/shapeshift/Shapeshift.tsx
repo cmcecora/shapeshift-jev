@@ -224,6 +224,15 @@ export function Shapeshift() {
           el.setSelectionRange(end, end);
         });
       },
+      /** A card hands off to another card, e.g. a suggested test's Book button. */
+      replace: (next: string) => {
+        setText(next);
+        requestAnimationFrame(() => {
+          const el = inputRef.current;
+          el?.focus();
+          el?.setSelectionRange(next.length, next.length);
+        });
+      },
     }),
     [],
   );

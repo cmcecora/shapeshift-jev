@@ -19,6 +19,8 @@ import {
   ListChecks,
   Palette,
   Repeat,
+  Stethoscope,
+  Siren,
   ShieldCheck,
   ScanLine,
   TestTube,
@@ -44,6 +46,7 @@ import { CalcCard } from "./CalcCard";
 import { PaymentCard } from "./PaymentCard";
 import { InsuranceCard } from "./InsuranceCard";
 import { DocumentsCard } from "./DocumentsCard";
+import { SymptomsCard } from "./SymptomsCard";
 import { CountdownCard } from "./CountdownCard";
 import { GoalCard } from "./GoalCard";
 import { RandomCard } from "./RandomCard";
@@ -297,6 +300,18 @@ export const registry: Registry = {
     headerLabel: (_s, d) => (d.id && d.script ? "Upload documents" : d.id ? "Upload your ID" : "Upload doctor's script"),
     summary: (d) => [d.id && "ID", d.script && "Doctor's script"].filter(Boolean).join(" + "),
     Component: DocumentsCard,
+  },
+  symptoms: {
+    label: "Test search",
+    example: "always tired and cold",
+    icon: Stethoscope,
+    signals: [],
+    headerIcon: (_s, d) => (d.emergency ? Siren : Stethoscope),
+    headerLabel: (_s, d) => (d.emergency ? "Get help now" : "Tests for how you feel"),
+    badges: (_s, d) => (d.emergency ? [{ id: "urgent", label: "Urgent", icon: CircleAlert, tone: "caution" }] : []),
+    edge: (_s, d) => (d.emergency ? "var(--caution)" : null),
+    summary: (d) => (d.emergency ? "Urgent: get care now" : [d.topics.map((t) => t.label).join(", ") || "Symptoms", d.tests.slice(0, 3).map((t) => t.name).join(", ")].filter(Boolean).join(" · ")),
+    Component: SymptomsCard,
   },
   note: {
     label: "Note",

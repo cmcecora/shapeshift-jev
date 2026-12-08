@@ -63,6 +63,16 @@ const EXAMPLES: [string, string][] = [
   ["upload insurance", "insurance"],
   ["upload insurance card", "insurance"],
   ["prescription", "documents"],
+  ["always tired", "symptoms"],
+  ["test for diabetes", "symptoms"],
+  ["check my cholesterol", "symptoms"],
+  ["fever and sore throat", "symptoms"],
+  ["hair falling out and always cold", "symptoms"],
+  ["i think i have a uti", "symptoms"],
+  ["std testing", "symptoms"],
+  ["annual checkup", "symptoms"],
+  ["chest pain", "symptoms"],
+  ["book a thyroid panel friday", "appointment"],
 ];
 
 describe("mock classifier", () => {
