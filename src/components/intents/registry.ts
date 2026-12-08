@@ -19,6 +19,7 @@ import {
   ListChecks,
   Palette,
   Repeat,
+  MapPinned,
   Stethoscope,
   Siren,
   ShieldCheck,
@@ -47,6 +48,7 @@ import { PaymentCard } from "./PaymentCard";
 import { InsuranceCard } from "./InsuranceCard";
 import { DocumentsCard } from "./DocumentsCard";
 import { SymptomsCard } from "./SymptomsCard";
+import { FindLabCard } from "./FindLabCard";
 import { CountdownCard } from "./CountdownCard";
 import { GoalCard } from "./GoalCard";
 import { RandomCard } from "./RandomCard";
@@ -312,6 +314,15 @@ export const registry: Registry = {
     edge: (_s, d) => (d.emergency ? "var(--caution)" : null),
     summary: (d) => (d.emergency ? "Urgent: get care now" : [d.topics.map((t) => t.label).join(", ") || "Symptoms", d.tests.slice(0, 3).map((t) => t.name).join(", ")].filter(Boolean).join(" · ")),
     Component: SymptomsCard,
+  },
+  findlab: {
+    label: "Lab finder",
+    example: "labcorp near 10016",
+    icon: MapPinned,
+    signals: [],
+    headerLabel: (_s, d) => (d.imaging ? "Imaging centers near you" : "Labs near you"),
+    summary: (d) => [d.company ?? d.test ?? "Labs", (d.zip ?? d.place) && `near ${d.zip ?? d.place}`, d.day && `open ${d.day}`].filter(Boolean).join(" · "),
+    Component: FindLabCard,
   },
   note: {
     label: "Note",

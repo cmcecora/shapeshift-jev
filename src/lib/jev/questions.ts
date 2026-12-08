@@ -34,6 +34,7 @@ export const questions = {
     insurance: "Entering health insurance details: the word insurance, a carrier name, member ID, policy holder, or uploading an insurance card",
     documents: "Uploading a photo ID or a doctor's order, script or prescription (not an insurance card)",
     symptoms: "Describing a symptom, health condition or worry and asking which test to get, e.g. 'always tired' or 'test for diabetes'",
+    findlab: "Looking for a lab, testing center or imaging center near a place, or its hours, without booking a time",
     note: "Writing a thought, idea or note that is none of the above",
     none: "Too short, unclear or unfinished to tell yet",
   }),

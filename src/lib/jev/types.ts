@@ -24,6 +24,7 @@ export const INTENT_KEYS = [
   "insurance",
   "documents",
   "symptoms",
+  "findlab",
   "note",
   "none",
 ] as const;
