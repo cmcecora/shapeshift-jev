@@ -333,5 +333,12 @@ describe("appointment", () => {
   test("insurance + place", () =>
     expect(parseAppointment("mri in brooklyn with insurance", REF)).toMatchObject({ test: "MRI", imaging: true, place: "Brooklyn", payment: "insurance" }));
   test("unknown test falls back to text", () => expect(parseAppointment("book a strep test", REF).test).toBe("Strep test"));
+  test("company + address + zip", () =>
+    expect(parseAppointment("book cbc at labcorp 139 centre st 10013 friday 9am", REF)).toMatchObject({
+      company: "Labcorp",
+      address: "139 Centre St",
+      zip: "10013",
+    }));
+  test("unknown company after at", () => expect(parseAppointment("blood test at city diagnostics tomorrow", REF).company).toBe("City Diagnostics"));
   test("no test yet", () => expect(parseAppointment("book an appointment", REF).test).toBeNull());
 });

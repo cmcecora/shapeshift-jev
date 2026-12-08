@@ -89,9 +89,11 @@ function intentScores(raw: string): Scores {
   if (has(/\b\d[\d,]*\s*(of|\/|out of)\s*\d[\d,]*\b/, t) && has(/[a-z]{3,}/, t)) add("goal", 4.5);
   if (has(/\b(goal|target)\b/, t)) add("goal", 3);
   if (has(/\b(done|so far|saved|completed|finished)\b/, t) && has(/\d/, t)) add("goal", (t.match(/\d+/g)?.length ?? 0) >= 2 ? 5 : 2.5);
-  // Lab appointment: a named test, or "book … appointment/lab/test/scan"
+  // Lab appointment: a named test, or "book" / "appointment" / "schedule" unless it's clearly social or travel.
+  const social = has(/\b(dinner|lunch|breakfast|brunch|coffee|drinks|party|meeting|call|sync|standup|interview|table|flight|hotel|trip|train|bus)\b/, t);
   if (has(TEST_RE, t)) add("appointment", 6);
-  if (has(/\b(book|schedule)\b/, t) && has(/\b(appointment|appt|tests?|labs?|scan|panel|screening)\b/, t)) add("appointment", 4);
+  if (!social && has(/\b(book|booking|appointments?|appts?)\b/, t)) add("appointment", 6.5);
+  else if (!social && has(/\bschedul(e|ing)\b/, t)) add("appointment", 5.5);
   const listSeps = (t.match(/,|\band\b|&|\n/g) ?? []).length;
   if (listSeps >= 2) add("todo", 4);
   else if (listSeps === 1 && has(/^(buy|get|todo|to do|groceries)\b/, t)) add("todo", 3);

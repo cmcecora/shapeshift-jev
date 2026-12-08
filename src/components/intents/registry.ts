@@ -251,14 +251,14 @@ export const registry: Registry = {
   },
   appointment: {
     label: "Lab test",
-    example: "book a cbc test friday 9am near 10007",
+    example: "book a cbc at labcorp friday 9am near 10013",
     icon: TestTube,
     signals: [],
     headerIcon: (_s, d) => (d.imaging ? ScanLine : TestTube),
     headerLabel: (_s, d) => (d.imaging ? "Imaging" : "Lab test"),
     badges: (_s, d) => (d.fasting ? [{ id: "fasting", label: "Fasting", icon: UtensilsCrossed, tone: "caution" }] : []),
     summary: (d) =>
-      [d.test || "Lab test", d.date && Object.values(formatWhen(d.date, d.hasTime)).filter(Boolean).join(", "), d.zip ?? d.place]
+      [d.test || "Lab test", d.date && Object.values(formatWhen(d.date, d.hasTime)).filter(Boolean).join(", "), d.company ?? d.zip ?? d.place]
         .filter(Boolean)
         .join(" · "),
     Component: AppointmentCard,
