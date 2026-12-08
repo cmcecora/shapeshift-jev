@@ -135,7 +135,7 @@ describe("color", () => {
   test("gem", () => expect(parseColor("ruby").name).toBe("ruby"));
   test("evocative word when nothing else", () => expect(parseColor("the color of the ocean").name).toBe("ocean"));
   test("plain name still beats evocative", () => expect(parseColor("a warm sunset orange").name).toBe("orange"));
-    test("mood fallback", () => expect(parseColor("something cozy", "warm").source).toBe("mood"));
+  test("mood fallback", () => expect(parseColor("something cozy", "warm").source).toBe("mood"));
   test("nothing", () => expect(parseColor("hmm").hex).toBeNull());
   test("oklch round trip and 5 shades", () => {
     const o = hexToOklch("#3b5bdb")!;
@@ -252,9 +252,11 @@ describe("link", () => {
 });
 
 describe("note", () => {
-  test("single line", () => expect(parseNote("thinking about moving to a smaller place").title).toBe("Thinking about moving to a smaller place"));
+  test("single line", () =>
+    expect(parseNote("thinking about moving to a smaller place").title).toBe("Thinking about moving to a smaller place"));
   test("multi line", () => expect(parseNote("idea\nbuild a thing")).toEqual({ title: "Idea", body: "build a thing" }));
-  test("sentences", () => expect(parseNote("Big day today. Shipped the thing and it went well").body).toBe("Shipped the thing and it went well"));
+  test("sentences", () =>
+    expect(parseNote("Big day today. Shipped the thing and it went well").body).toBe("Shipped the thing and it went well"));
   test("empty", () => expect(parseNote("").title).toBe(""));
   test("trims", () => expect(parseNote("  hello   world ").title).toBe("Hello world"));
 });
@@ -267,13 +269,16 @@ import { parseAppointment } from "@/lib/parse/appointment";
 import { parseInsurance } from "@/lib/parse/insurance";
 import { parseDocuments } from "@/lib/parse/documents";
 import { parsePrice } from "@/lib/parse/price";
+import { medicarePrice } from "@/lib/prices";
+import { TESTS } from "@/lib/parse/appointment";
 import { labfinderUrl, mapQuery, parseFindLab } from "@/lib/parse/findlab";
 import { parseSymptoms, TOPICS } from "@/lib/parse/symptoms";
 import { formatCardNumber, formatExpiry, luhn, parsePayment } from "@/lib/parse/payment";
 
 describe("countdown", () => {
   test("days until christmas", () => expect(parseCountdown("days until christmas", REF)).toMatchObject({ title: "Christmas", days: 94 }));
-  test("holiday already passed rolls to next year", () => expect(parseCountdown("halloween", new Date(2026, 10, 5)).date?.getFullYear()).toBe(2027));
+  test("holiday already passed rolls to next year", () =>
+    expect(parseCountdown("halloween", new Date(2026, 10, 5)).date?.getFullYear()).toBe(2027));
   test("dated event", () => {
     const c = parseCountdown("how many days till my birthday on dec 12", REF);
     expect(c.days).toBe(81);
@@ -311,7 +316,8 @@ describe("random", () => {
   test("a die", () => expect(parseRandom("roll a die")).toEqual({ kind: "dice", count: 1, sides: 6 }));
   test("coin", () => expect(parseRandom("flip a coin")).toEqual({ kind: "coin" }));
   test("range", () => expect(parseRandom("random number 1-100")).toEqual({ kind: "number", min: 1, max: 100 }));
-  test("pick", () => expect(parseRandom("pick one: tacos, sushi or pizza")).toEqual({ kind: "pick", options: ["Tacos", "Sushi", "Pizza"] }));
+  test("pick", () =>
+    expect(parseRandom("pick one: tacos, sushi or pizza")).toEqual({ kind: "pick", options: ["Tacos", "Sushi", "Pizza"] }));
   test("rolls stay in range", () => {
     const rolls = Array.from({ length: 200 }, () => Number(rollRandom({ kind: "dice", count: 1, sides: 6 })[0]));
     expect(Math.min(...rolls)).toBeGreaterThanOrEqual(1);
@@ -320,7 +326,8 @@ describe("random", () => {
 });
 
 describe("goal", () => {
-  test("read 12 books this year, 4 done", () => expect(parseGoal("read 12 books this year, 4 done")).toMatchObject({ current: 4, target: 12, unit: "books" }));
+  test("read 12 books this year, 4 done", () =>
+    expect(parseGoal("read 12 books this year, 4 done")).toMatchObject({ current: 4, target: 12, unit: "books" }));
   test("x of y", () => expect(parseGoal("4 of 10 workouts")).toMatchObject({ current: 4, target: 10 }));
   test("slash", () => expect(parseGoal("pages 120/300")).toMatchObject({ current: 120, target: 300 }));
   test("money with k", () => expect(parseGoal("save 50k for a trip, saved 12k")).toMatchObject({ current: 12000, target: 50000 }));
@@ -334,10 +341,19 @@ describe("appointment", () => {
     expect(a.date?.getDay()).toBe(5);
   });
   test("fasting + self pay", () =>
-    expect(parseAppointment("lipid panel tomorrow self pay", REF)).toMatchObject({ test: "Lipid panel", fasting: true, payment: "self_pay" }));
+    expect(parseAppointment("lipid panel tomorrow self pay", REF)).toMatchObject({
+      test: "Lipid panel",
+      fasting: true,
+      payment: "self_pay",
+    }));
   test("without insurance is self pay", () => expect(parseAppointment("blood work without insurance", REF).payment).toBe("self_pay"));
   test("insurance + place", () =>
-    expect(parseAppointment("mri in brooklyn with insurance", REF)).toMatchObject({ test: "MRI", imaging: true, place: "Brooklyn", payment: "insurance" }));
+    expect(parseAppointment("mri in brooklyn with insurance", REF)).toMatchObject({
+      test: "MRI",
+      imaging: true,
+      place: "Brooklyn",
+      payment: "insurance",
+    }));
   test("unknown test falls back to text", () => expect(parseAppointment("book a strep test", REF).test).toBe("Strep test"));
   test("company + address + zip", () =>
     expect(parseAppointment("book cbc at labcorp 139 centre st 10013 friday 9am", REF)).toMatchObject({
@@ -345,12 +361,14 @@ describe("appointment", () => {
       address: "139 Centre St",
       zip: "10013",
     }));
-  test("unknown company after at", () => expect(parseAppointment("blood test at city diagnostics tomorrow", REF).company).toBe("City Diagnostics"));
+  test("unknown company after at", () =>
+    expect(parseAppointment("blood test at city diagnostics tomorrow", REF).company).toBe("City Diagnostics"));
   test("no test yet", () => expect(parseAppointment("book an appointment", REF).test).toBeNull());
 });
 
 describe("payment", () => {
-  test("self pay with amount", () => expect(parsePayment("self pay $95 for cbc")).toMatchObject({ mode: "self_pay", amount: 95, test: "Complete blood count (CBC)" }));
+  test("self pay with amount", () =>
+    expect(parsePayment("self pay $95 for cbc")).toMatchObject({ mode: "self_pay", amount: 95, test: "Complete blood count (CBC)" }));
   test("pay with insurance", () => expect(parsePayment("pay with my insurance").mode).toBe("insurance"));
   test("card formatting", () => {
     expect(formatCardNumber("4242424242424242")).toBe("4242 4242 4242 4242");
@@ -365,9 +383,14 @@ describe("payment", () => {
 
 describe("insurance", () => {
   test("carrier + member id + group", () =>
-    expect(parseInsurance("aetna member id w123456789 group 00123")).toMatchObject({ carrier: "Aetna", memberId: "W123456789", group: "00123" }));
+    expect(parseInsurance("aetna member id w123456789 group 00123")).toMatchObject({
+      carrier: "Aetna",
+      memberId: "W123456789",
+      group: "00123",
+    }));
   test("bare id", () => expect(parseInsurance("bcbs XYZ987654").memberId).toBe("XYZ987654"));
-  test("holder name", () => expect(parseInsurance("cigna policy holder jane doe")).toMatchObject({ holder: "Jane Doe", relationship: "other" }));
+  test("holder name", () =>
+    expect(parseInsurance("cigna policy holder jane doe")).toMatchObject({ holder: "Jane Doe", relationship: "other" }));
   test("spouse", () => expect(parseInsurance("my wife's united healthcare").relationship).toBe("spouse"));
   test("zip is not an id", () => expect(parseInsurance("insurance 10013").memberId).toBeNull());
 });
@@ -410,8 +433,27 @@ describe("find a lab", () => {
 });
 
 describe("price", () => {
-  test("one test", () => expect(parsePrice("how much is a cbc").tests).toEqual([{ name: "Complete blood count (CBC)", range: [29, 29] }]));
+  test("one test", () => {
+    const [t] = parsePrice("how much is a cbc").tests;
+    expect(t.name).toBe("Complete blood count (CBC)");
+    expect(t.range).toEqual([29, 29]);
+    expect(t.medicare).toEqual({ amount: 7.77, codes: ["85025"], note: null });
+  });
   test("two tests total", () => expect(parsePrice("cbc and a1c price").total).toEqual([64, 68]));
-  test("no price on file", () => expect(parsePrice("mri cost").tests[0].range).toBeNull());
-  test("blood work dropped when specific", () => expect(parsePrice("blood work and lipid panel cost").tests.map((t) => t.name)).toEqual(["Lipid panel"]));
+  test("no self-pay price, Medicare rate instead", () => {
+    const [t] = parsePrice("mri cost").tests;
+    expect(t.range).toBeNull();
+    expect(t.medicare?.amount).toBe(195.4);
+  });
+  test("every catalog test has a Medicare rate", () => {
+    for (const t of TESTS) expect(medicarePrice(t.name), t.name).not.toBeNull();
+  });
+  test("multi-code and multi-unit tests add up", () => {
+    expect(medicarePrice("Thyroid panel")?.amount).toBe(25.82);
+    expect(medicarePrice("Flu test")?.amount).toBe(33.1);
+    expect(medicarePrice("Allergy panel")?.amount).toBe(52.2);
+  });
+  test("Medicare total when self-pay is missing", () => expect(parsePrice("mri and x-ray cost").medicareTotal).toBe(228.47));
+  test("blood work dropped when specific", () =>
+    expect(parsePrice("blood work and lipid panel cost").tests.map((t) => t.name)).toEqual(["Lipid panel"]));
 });
