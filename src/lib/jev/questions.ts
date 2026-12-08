@@ -31,6 +31,7 @@ export const questions = {
     goal: "Tracking progress toward a numeric target, such as 4 of 12 books read or money saved",
     appointment: "Booking a medical lab test, blood work or imaging scan, e.g. 'book a cbc test friday'",
     payment: "Paying for a test or visit: self-pay, paying with insurance, or entering card details at checkout",
+    insurance: "Entering health insurance details: the word insurance, a carrier name, member ID or policy holder",
     note: "Writing a thought, idea or note that is none of the above",
     none: "Too short, unclear or unfinished to tell yet",
   }),

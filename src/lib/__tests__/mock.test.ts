@@ -52,6 +52,10 @@ const EXAMPLES: [string, string][] = [
   ["self-pay $95", "payment"],
   ["pay with insurance", "payment"],
   ["checkout", "payment"],
+  ["insurance", "insurance"],
+  ["aetna", "insurance"],
+  ["blue cross member id XYZ123456", "insurance"],
+  ["cigna policy holder jane doe", "insurance"],
 ];
 
 describe("mock classifier", () => {

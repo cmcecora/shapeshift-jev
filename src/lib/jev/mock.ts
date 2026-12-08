@@ -3,6 +3,7 @@ import { REFERENCE_RE } from "@/lib/parse/color";
 import { ZONES } from "@/lib/parse/timezone";
 import { TEST_RE } from "@/lib/parse/appointment";
 import { INSURANCE_PAY_RE, SELF_PAY_RE } from "@/lib/parse/payment";
+import { CARRIER_RE } from "@/lib/parse/insurance";
 import {
   type Answer,
   type CardIntent,
@@ -98,6 +99,9 @@ function intentScores(raw: string): Scores {
   // Payment: "self pay", "pay with insurance", "checkout", "credit card"
   if (has(SELF_PAY_RE, t) || has(INSURANCE_PAY_RE, t)) add("payment", 7);
   else if (has(/\b(checkout|check out|payment|pay now|credit card|debit card|card details)\b/, t)) add("payment", 6);
+  // Insurance info: "insurance", a carrier name, "member id", "policy holder"
+  if (has(/\b(insurance|insured|member id|policy ?holder|group (number|#|no))\b/, t)) add("insurance", 6.5);
+  if (has(CARRIER_RE, t)) add("insurance", 6.5);
   const listSeps = (t.match(/,|\band\b|&|\n/g) ?? []).length;
   if (listSeps >= 2) add("todo", 4);
   else if (listSeps === 1 && has(/^(buy|get|todo|to do|groceries)\b/, t)) add("todo", 3);
@@ -139,9 +143,12 @@ function intentScores(raw: string): Scores {
     s.calc = Math.min(s.calc ?? 0, 1);
     s.convert = Math.min(s.convert ?? 0, 1);
   }
+  // "pay with insurance" is a checkout, not insurance details.
+  if ((s.payment ?? 0) >= 7) s.insurance = Math.min(s.insurance ?? 0, 3);
   if ((s.appointment ?? 0) >= 6) {
     // "blood work friday self pay" is still a booking; the booking card has the payment toggle.
     s.payment = Math.min(s.payment ?? 0, 3);
+    s.insurance = Math.min(s.insurance ?? 0, 3);
     s.event = Math.min(s.event ?? 0, 2);
     s.timer = Math.min(s.timer ?? 0, 1);
     s.todo = Math.min(s.todo ?? 0, 2);
