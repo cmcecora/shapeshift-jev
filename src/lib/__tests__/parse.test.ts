@@ -263,6 +263,7 @@ import { parseCountdown } from "@/lib/parse/countdown";
 import { dayShift, formatIn, parseTimezone, wallTimeToInstant } from "@/lib/parse/timezone";
 import { parseRandom, rollRandom } from "@/lib/parse/random";
 import { parseGoal } from "@/lib/parse/goal";
+import { parseAppointment } from "@/lib/parse/appointment";
 
 describe("countdown", () => {
   test("days until christmas", () => expect(parseCountdown("days until christmas", REF)).toMatchObject({ title: "Christmas", days: 94 }));
@@ -318,4 +319,19 @@ describe("goal", () => {
   test("slash", () => expect(parseGoal("pages 120/300")).toMatchObject({ current: 120, target: 300 }));
   test("money with k", () => expect(parseGoal("save 50k for a trip, saved 12k")).toMatchObject({ current: 12000, target: 50000 }));
   test("no target", () => expect(parseGoal("learn piano").target).toBeNull());
+});
+
+describe("appointment", () => {
+  test("test, day, time, zip", () => {
+    const a = parseAppointment("book a cbc test friday 9am near 10007", REF);
+    expect(a).toMatchObject({ test: "Complete blood count (CBC)", hasTime: true, zip: "10007", fasting: false });
+    expect(a.date?.getDay()).toBe(5);
+  });
+  test("fasting + self pay", () =>
+    expect(parseAppointment("lipid panel tomorrow self pay", REF)).toMatchObject({ test: "Lipid panel", fasting: true, payment: "self_pay" }));
+  test("without insurance is self pay", () => expect(parseAppointment("blood work without insurance", REF).payment).toBe("self_pay"));
+  test("insurance + place", () =>
+    expect(parseAppointment("mri in brooklyn with insurance", REF)).toMatchObject({ test: "MRI", imaging: true, place: "Brooklyn", payment: "insurance" }));
+  test("unknown test falls back to text", () => expect(parseAppointment("book a strep test", REF).test).toBe("Strep test"));
+  test("no test yet", () => expect(parseAppointment("book an appointment", REF).test).toBeNull());
 });

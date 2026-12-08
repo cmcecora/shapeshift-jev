@@ -1,6 +1,7 @@
 import { completenessFor } from "@/lib/parse";
 import { REFERENCE_RE } from "@/lib/parse/color";
 import { ZONES } from "@/lib/parse/timezone";
+import { TEST_RE } from "@/lib/parse/appointment";
 import {
   type Answer,
   type CardIntent,
@@ -88,6 +89,9 @@ function intentScores(raw: string): Scores {
   if (has(/\b\d[\d,]*\s*(of|\/|out of)\s*\d[\d,]*\b/, t) && has(/[a-z]{3,}/, t)) add("goal", 4.5);
   if (has(/\b(goal|target)\b/, t)) add("goal", 3);
   if (has(/\b(done|so far|saved|completed|finished)\b/, t) && has(/\d/, t)) add("goal", (t.match(/\d+/g)?.length ?? 0) >= 2 ? 5 : 2.5);
+  // Lab appointment: a named test, or "book … appointment/lab/test/scan"
+  if (has(TEST_RE, t)) add("appointment", 6);
+  if (has(/\b(book|schedule)\b/, t) && has(/\b(appointment|appt|tests?|labs?|scan|panel|screening)\b/, t)) add("appointment", 4);
   const listSeps = (t.match(/,|\band\b|&|\n/g) ?? []).length;
   if (listSeps >= 2) add("todo", 4);
   else if (listSeps === 1 && has(/^(buy|get|todo|to do|groceries)\b/, t)) add("todo", 3);
@@ -110,6 +114,7 @@ function intentScores(raw: string): Scores {
   if ((s.reminder ?? 0) >= 6) {
     s.event = Math.min(s.event ?? 0, 2.5);
     s.habit = Math.min(s.habit ?? 0, 2);
+    s.appointment = Math.min(s.appointment ?? 0, 3);
   }
   if ((s.habit ?? 0) >= 5) s.event = Math.min(s.event ?? 0, 2);
   if ((s.travel ?? 0) >= 5) s.event = Math.min(s.event ?? 0, 2);
@@ -127,6 +132,11 @@ function intentScores(raw: string): Scores {
     s.poll = Math.min(s.poll ?? 0, 2);
     s.calc = Math.min(s.calc ?? 0, 1);
     s.convert = Math.min(s.convert ?? 0, 1);
+  }
+  if ((s.appointment ?? 0) >= 6) {
+    s.event = Math.min(s.event ?? 0, 2);
+    s.timer = Math.min(s.timer ?? 0, 1);
+    s.todo = Math.min(s.todo ?? 0, 2);
   }
   if ((s.goal ?? 0) >= 4.5) s.calc = Math.min(s.calc ?? 0, 1);
   return s;

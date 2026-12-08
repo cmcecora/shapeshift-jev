@@ -11,7 +11,7 @@ import { choice, noul, score } from "@typesafe-ai/sdk";
 export const questions = {
   // ── Which UI ────────────────────────────────────────────────
   intent: choice("What is the person trying to create with this text", {
-    event: "Scheduling a meeting, meal, call or gathering at a time, usually with other people",
+    event: "Scheduling a meeting, meal, call or gathering at a time, usually with other people, that is not a medical test",
     reminder: "Asking to be reminded to do a single task themselves, e.g. 'remind me to…'",
     todo: "Listing several separate things to do or buy",
     timer: "Starting a timer, countdown, focus session or stopwatch for a duration",
@@ -29,6 +29,7 @@ export const questions = {
     timezone: "Converting a time of day between time zones or cities, or asking the time somewhere",
     random: "Asking for a random result: rolling dice, flipping a coin, a random number or letting chance pick",
     goal: "Tracking progress toward a numeric target, such as 4 of 12 books read or money saved",
+    appointment: "Booking a medical lab test, blood work or imaging scan, e.g. 'book a cbc test friday'",
     note: "Writing a thought, idea or note that is none of the above",
     none: "Too short, unclear or unfinished to tell yet",
   }),

@@ -19,6 +19,7 @@ export const INTENT_KEYS = [
   "timezone",
   "random",
   "goal",
+  "appointment",
   "note",
   "none",
 ] as const;

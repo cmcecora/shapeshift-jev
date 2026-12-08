@@ -16,6 +16,9 @@ import {
   ListChecks,
   Palette,
   Repeat,
+  ScanLine,
+  TestTube,
+  UtensilsCrossed,
   Ruler,
   ShoppingCart,
   StickyNote,
@@ -32,6 +35,7 @@ import { formatClock } from "@/lib/parse/timer";
 import { describeRandom } from "@/lib/parse/random";
 import { formatIn } from "@/lib/parse/timezone";
 import type { GatedSignals } from "@/lib/signals";
+import { AppointmentCard } from "./AppointmentCard";
 import { CalcCard } from "./CalcCard";
 import { CountdownCard } from "./CountdownCard";
 import { GoalCard } from "./GoalCard";
@@ -244,6 +248,20 @@ export const registry: Registry = {
     signals: [],
     summary: (d) => (d.target ? `${d.title || "Goal"} · ${d.current}/${d.target}${d.unit ? ` ${d.unit}` : ""}` : d.title || "Goal"),
     Component: GoalCard,
+  },
+  appointment: {
+    label: "Lab test",
+    example: "book a cbc test friday 9am near 10007",
+    icon: TestTube,
+    signals: [],
+    headerIcon: (_s, d) => (d.imaging ? ScanLine : TestTube),
+    headerLabel: (_s, d) => (d.imaging ? "Imaging" : "Lab test"),
+    badges: (_s, d) => (d.fasting ? [{ id: "fasting", label: "Fasting", icon: UtensilsCrossed, tone: "caution" }] : []),
+    summary: (d) =>
+      [d.test || "Lab test", d.date && Object.values(formatWhen(d.date, d.hasTime)).filter(Boolean).join(", "), d.zip ?? d.place]
+        .filter(Boolean)
+        .join(" · "),
+    Component: AppointmentCard,
   },
   note: {
     label: "Note",
