@@ -18,6 +18,7 @@ import {
   ListChecks,
   Palette,
   Repeat,
+  ShieldCheck,
   ScanLine,
   TestTube,
   UtensilsCrossed,
@@ -40,6 +41,7 @@ import type { GatedSignals } from "@/lib/signals";
 import { AppointmentCard } from "./AppointmentCard";
 import { CalcCard } from "./CalcCard";
 import { PaymentCard } from "./PaymentCard";
+import { InsuranceCard } from "./InsuranceCard";
 import { CountdownCard } from "./CountdownCard";
 import { GoalCard } from "./GoalCard";
 import { RandomCard } from "./RandomCard";
@@ -275,6 +277,15 @@ export const registry: Registry = {
     badges: () => [{ id: "demo", label: "Demo, no charge", icon: Lock, tone: "brand" }],
     summary: (d) => [d.mode === "insurance" ? "Pay with insurance" : "Self pay", d.amount !== null && `$${d.amount}`, d.test].filter(Boolean).join(" · "),
     Component: PaymentCard,
+  },
+  insurance: {
+    label: "Insurance",
+    example: "aetna member id W123456789",
+    icon: ShieldCheck,
+    signals: [],
+    headerLabel: () => "Insurance info",
+    summary: (d) => [d.carrier || "Insurance", d.memberId && `ID ${d.memberId}`].filter(Boolean).join(" · "),
+    Component: InsuranceCard,
   },
   note: {
     label: "Note",

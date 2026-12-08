@@ -264,6 +264,7 @@ import { dayShift, formatIn, parseTimezone, wallTimeToInstant } from "@/lib/pars
 import { parseRandom, rollRandom } from "@/lib/parse/random";
 import { parseGoal } from "@/lib/parse/goal";
 import { parseAppointment } from "@/lib/parse/appointment";
+import { parseInsurance } from "@/lib/parse/insurance";
 import { formatCardNumber, formatExpiry, luhn, parsePayment } from "@/lib/parse/payment";
 
 describe("countdown", () => {
@@ -356,4 +357,13 @@ describe("payment", () => {
     expect(luhn("4242424242424242")).toBe(true);
     expect(luhn("4242424242424241")).toBe(false);
   });
+});
+
+describe("insurance", () => {
+  test("carrier + member id + group", () =>
+    expect(parseInsurance("aetna member id w123456789 group 00123")).toMatchObject({ carrier: "Aetna", memberId: "W123456789", group: "00123" }));
+  test("bare id", () => expect(parseInsurance("bcbs XYZ987654").memberId).toBe("XYZ987654"));
+  test("holder name", () => expect(parseInsurance("cigna policy holder jane doe")).toMatchObject({ holder: "Jane Doe", relationship: "other" }));
+  test("spouse", () => expect(parseInsurance("my wife's united healthcare").relationship).toBe("spouse"));
+  test("zip is not an id", () => expect(parseInsurance("insurance 10013").memberId).toBeNull());
 });

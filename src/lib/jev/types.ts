@@ -21,6 +21,7 @@ export const INTENT_KEYS = [
   "goal",
   "appointment",
   "payment",
+  "insurance",
   "note",
   "none",
 ] as const;
