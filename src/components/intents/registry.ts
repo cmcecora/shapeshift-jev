@@ -19,6 +19,7 @@ import {
   ListChecks,
   Palette,
   Repeat,
+  Receipt,
   MapPinned,
   Stethoscope,
   Siren,
@@ -49,6 +50,7 @@ import { InsuranceCard } from "./InsuranceCard";
 import { DocumentsCard } from "./DocumentsCard";
 import { SymptomsCard } from "./SymptomsCard";
 import { FindLabCard } from "./FindLabCard";
+import { PriceCard } from "./PriceCard";
 import { CountdownCard } from "./CountdownCard";
 import { GoalCard } from "./GoalCard";
 import { RandomCard } from "./RandomCard";
@@ -323,6 +325,15 @@ export const registry: Registry = {
     headerLabel: (_s, d) => (d.imaging ? "Imaging centers near you" : "Labs near you"),
     summary: (d) => [d.company ?? d.test ?? "Labs", (d.zip ?? d.place) && `near ${d.zip ?? d.place}`, d.day && `open ${d.day}`].filter(Boolean).join(" · "),
     Component: FindLabCard,
+  },
+  price: {
+    label: "Price check",
+    example: "how much is a cbc without insurance",
+    icon: Receipt,
+    signals: [],
+    headerLabel: () => "Test price",
+    summary: (d) => d.tests.map((t) => t.name).join(", ") || "Test price",
+    Component: PriceCard,
   },
   note: {
     label: "Note",

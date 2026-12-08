@@ -7,6 +7,7 @@ import { CARRIER_RE } from "@/lib/parse/insurance";
 import { ID_RE, SCRIPT_RE, UPLOAD_RE } from "@/lib/parse/documents";
 import { EMERGENCY_RE, symptomScore } from "@/lib/parse/symptoms";
 import { COMPANY_RE, FIND_CUE_RE, LAB_WORD_RE } from "@/lib/parse/findlab";
+import { priceScore } from "@/lib/parse/price";
 import {
   type Answer,
   type CardIntent,
@@ -117,6 +118,9 @@ function intentScores(raw: string): Scores {
   const labish = has(LAB_WORD_RE, t) || has(COMPANY_RE, t) || has(TEST_RE, t);
   if (labish && has(FIND_CUE_RE, t)) add("findlab", 7.5);
   else if (has(/\b(find|nearest|closest) (a |an |the )?(lab|labs|testing|imaging)\b/, t)) add("findlab", 7.5);
+  // Test price: "how much is a cbc", "mri cost", "lipid panel price without insurance"
+  const price = priceScore(t);
+  if (price) add("price", price);
   const listSeps = (t.match(/,|\band\b|&|\n/g) ?? []).length;
   if (listSeps >= 2) add("todo", 4);
   else if (listSeps === 1 && has(/^(buy|get|todo|to do|groceries)\b/, t)) add("todo", 3);
@@ -167,6 +171,10 @@ function intentScores(raw: string): Scores {
     s.event = Math.min(s.event ?? 0, 2);
     s.timer = Math.min(s.timer ?? 0, 1);
     s.todo = Math.min(s.todo ?? 0, 2);
+  }
+  // A price question beats booking, paying, insurance and spending words in the same sentence.
+  if ((s.price ?? 0) >= 8 && !has(/\b(book|booking|schedule)\b/, t)) {
+    for (const k of ["appointment", "payment", "insurance", "findlab", "expense", "symptoms", "calc"] as const) s[k] = Math.min(s[k] ?? 0, 3);
   }
   // A date or a booking word means they're booking, not browsing: "lipid panel tomorrow near 10007".
   if ((s.findlab ?? 0) && (has(DATE_WORDS, t.replace(/\bopen (on )?(saturdays?|sundays?|weekends?|today|now|late|early)\b/g, " ")) || has(/\b(book|booking|schedule|appointments?|appts?)\b/, t))) s.findlab = Math.min(s.findlab ?? 0, 3);

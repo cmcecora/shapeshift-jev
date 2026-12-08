@@ -266,6 +266,7 @@ import { parseGoal } from "@/lib/parse/goal";
 import { parseAppointment } from "@/lib/parse/appointment";
 import { parseInsurance } from "@/lib/parse/insurance";
 import { parseDocuments } from "@/lib/parse/documents";
+import { parsePrice } from "@/lib/parse/price";
 import { labfinderUrl, mapQuery, parseFindLab } from "@/lib/parse/findlab";
 import { parseSymptoms, TOPICS } from "@/lib/parse/symptoms";
 import { formatCardNumber, formatExpiry, luhn, parsePayment } from "@/lib/parse/payment";
@@ -406,4 +407,11 @@ describe("find a lab", () => {
     expect(labfinderUrl("Labcorp", "10016")).toBe("https://www.labfinder.com/labcompany/labcorp-diagnostics/?zip=10016");
     expect(labfinderUrl(null, "10016")).toBe("https://www.labfinder.com/");
   });
+});
+
+describe("price", () => {
+  test("one test", () => expect(parsePrice("how much is a cbc").tests).toEqual([{ name: "Complete blood count (CBC)", range: [29, 29] }]));
+  test("two tests total", () => expect(parsePrice("cbc and a1c price").total).toEqual([64, 68]));
+  test("no price on file", () => expect(parsePrice("mri cost").tests[0].range).toBeNull());
+  test("blood work dropped when specific", () => expect(parsePrice("blood work and lipid panel cost").tests.map((t) => t.name)).toEqual(["Lipid panel"]));
 });

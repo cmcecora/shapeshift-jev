@@ -80,6 +80,11 @@ const EXAMPLES: [string, string][] = [
   ["nearest lab", "findlab"],
   ["imaging center near 10022", "findlab"],
   ["book a lipid panel tomorrow near 10007", "appointment"],
+  ["how much is a cbc", "price"],
+  ["how much is a cbc without insurance", "price"],
+  ["vitamin d test cost", "price"],
+  ["mri price", "price"],
+  ["cbc and a1c price", "price"],
 ];
 
 describe("mock classifier", () => {
