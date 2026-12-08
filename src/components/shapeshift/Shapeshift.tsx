@@ -60,6 +60,7 @@ function IntentCard<K extends CardIntent>(props: {
   ghost: boolean;
   editing: boolean;
   onConfirm: () => void;
+  onClear: () => void;
 }) {
   const { intent, text, signals } = props;
   const data = useMemo(() => parseFor(intent, text, { colorMood: signals.colorMood }), [intent, text, signals.colorMood]);
@@ -258,6 +259,26 @@ export function Shapeshift() {
     }
   };
 
+  // Esc clears from anywhere in the card, not only the main input: once you click a
+  // toggle or type in a card field, the input's own handler never sees the key.
+  const resetRef = useRef(reset);
+  useEffect(() => {
+    resetRef.current = reset;
+  });
+  useEffect(() => {
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.target === inputRef.current) return;
+      // Popovers, menus and the "/" palette close themselves first.
+      const el = e.target instanceof Element ? e.target : null;
+      if (el?.closest("[role=dialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper]")) return;
+      if (document.querySelector("[role=dialog][data-state=open]")) return;
+      resetRef.current();
+      inputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, []);
+
   useEffect(() => {
     savedItems.setEphemeral(flags.demo);
   }, [flags.demo]);
@@ -332,7 +353,7 @@ export function Shapeshift() {
               >
                 <GhostPreview ghost={ghost}>
                   <DraftContext value={draft}>
-                    <IntentCard intent={intent} text={text} signals={gated} readiness={readiness} ghost={ghost} editing={editingId !== null} onConfirm={complete} />
+                    <IntentCard intent={intent} text={text} signals={gated} readiness={readiness} ghost={ghost} editing={editingId !== null} onConfirm={complete} onClear={reset} />
                   </DraftContext>
                 </GhostPreview>
               </motion.div>
