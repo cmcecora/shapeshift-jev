@@ -6,6 +6,7 @@ import { INSURANCE_PAY_RE, SELF_PAY_RE } from "@/lib/parse/payment";
 import { CARRIER_RE } from "@/lib/parse/insurance";
 import { ID_RE, SCRIPT_RE, UPLOAD_RE } from "@/lib/parse/documents";
 import { EMERGENCY_RE, symptomScore } from "@/lib/parse/symptoms";
+import { COMPANY_RE, FIND_CUE_RE, LAB_WORD_RE } from "@/lib/parse/findlab";
 import {
   type Answer,
   type CardIntent,
@@ -112,6 +113,10 @@ function intentScores(raw: string): Scores {
   // Symptom or condition search: "always tired", "test for diabetes", "check my cholesterol"
   const sym = symptomScore(t);
   if (sym) add("symptoms", sym);
+  // Find a lab: "lab near me", "quest in 10016", "labcorp open saturday", "where can I get an mri"
+  const labish = has(LAB_WORD_RE, t) || has(COMPANY_RE, t) || has(TEST_RE, t);
+  if (labish && has(FIND_CUE_RE, t)) add("findlab", 7.5);
+  else if (has(/\b(find|nearest|closest) (a |an |the )?(lab|labs|testing|imaging)\b/, t)) add("findlab", 7.5);
   const listSeps = (t.match(/,|\band\b|&|\n/g) ?? []).length;
   if (listSeps >= 2) add("todo", 4);
   else if (listSeps === 1 && has(/^(buy|get|todo|to do|groceries)\b/, t)) add("todo", 3);
@@ -162,6 +167,13 @@ function intentScores(raw: string): Scores {
     s.event = Math.min(s.event ?? 0, 2);
     s.timer = Math.min(s.timer ?? 0, 1);
     s.todo = Math.min(s.todo ?? 0, 2);
+  }
+  // A date or a booking word means they're booking, not browsing: "lipid panel tomorrow near 10007".
+  if ((s.findlab ?? 0) && (has(DATE_WORDS, t.replace(/\bopen (on )?(saturdays?|sundays?|weekends?|today|now|late|early)\b/g, " ")) || has(/\b(book|booking|schedule|appointments?|appts?)\b/, t))) s.findlab = Math.min(s.findlab ?? 0, 3);
+  if ((s.findlab ?? 0) >= 7.5) {
+    s.appointment = Math.min(s.appointment ?? 0, 4);
+    s.insurance = Math.min(s.insurance ?? 0, 3);
+    s.symptoms = Math.min(s.symptoms ?? 0, 3);
   }
   // An explicit booking ("book a thyroid panel") beats the search; emergencies beat everything.
   if ((s.symptoms ?? 0) && !has(EMERGENCY_RE, t) && has(/\b(book|booking|schedule|appointments?|appts?)\b/, t)) s.symptoms = Math.min(s.symptoms ?? 0, 3);

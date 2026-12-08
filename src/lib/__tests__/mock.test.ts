@@ -73,6 +73,13 @@ const EXAMPLES: [string, string][] = [
   ["annual checkup", "symptoms"],
   ["chest pain", "symptoms"],
   ["book a thyroid panel friday", "appointment"],
+  ["lab near me", "findlab"],
+  ["labcorp near 10016", "findlab"],
+  ["quest open saturday", "findlab"],
+  ["where can i get an mri near brooklyn", "findlab"],
+  ["nearest lab", "findlab"],
+  ["imaging center near 10022", "findlab"],
+  ["book a lipid panel tomorrow near 10007", "appointment"],
 ];
 
 describe("mock classifier", () => {

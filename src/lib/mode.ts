@@ -4,7 +4,7 @@ import { type CardIntent, INTENT_KEYS, type IntentKey, type IntentResult } from 
 /** "full" is the original shapeshift; "medical" is the LabFinder test-booking version. */
 export type Mode = "full" | "medical";
 
-export const MEDICAL_INTENTS: readonly CardIntent[] = ["appointment", "payment", "insurance", "documents", "symptoms", "reminder"];
+export const MEDICAL_INTENTS: readonly CardIntent[] = ["appointment", "payment", "insurance", "documents", "symptoms", "findlab", "reminder"];
 
 export function allowedIn(mode: Mode, intent: CardIntent) {
   return mode === "full" || MEDICAL_INTENTS.includes(intent);

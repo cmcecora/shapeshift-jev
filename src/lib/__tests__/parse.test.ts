@@ -266,6 +266,7 @@ import { parseGoal } from "@/lib/parse/goal";
 import { parseAppointment } from "@/lib/parse/appointment";
 import { parseInsurance } from "@/lib/parse/insurance";
 import { parseDocuments } from "@/lib/parse/documents";
+import { labfinderUrl, mapQuery, parseFindLab } from "@/lib/parse/findlab";
 import { parseSymptoms, TOPICS } from "@/lib/parse/symptoms";
 import { formatCardNumber, formatExpiry, luhn, parsePayment } from "@/lib/parse/payment";
 
@@ -390,5 +391,19 @@ describe("symptoms", () => {
   test("crisis", () => expect(parseSymptoms("i want to die").crisis).toBe(true));
   test("every suggested test opens the right booking", () => {
     for (const t of TOPICS.flatMap((x) => x.tests)) expect(parseAppointment(`book a ${t.name.toLowerCase()}`).test).toBe(t.name);
+  });
+});
+
+describe("find a lab", () => {
+  test("company + zip", () => expect(parseFindLab("labcorp near 10016")).toMatchObject({ company: "Labcorp", zip: "10016", test: null }));
+  test("near me is not a place", () => expect(parseFindLab("lab near me").place).toBeNull());
+  test("test + area + day", () => {
+    const d = parseFindLab("where can i get an mri in brooklyn on saturday");
+    expect(d).toMatchObject({ test: "MRI", imaging: true, place: "Brooklyn", day: "Saturday" });
+    expect(mapQuery(d, "Brooklyn")).toBe("MRI imaging center near Brooklyn open Saturday");
+  });
+  test("labfinder link", () => {
+    expect(labfinderUrl("Labcorp", "10016")).toBe("https://www.labfinder.com/labcompany/labcorp-diagnostics/?zip=10016");
+    expect(labfinderUrl(null, "10016")).toBe("https://www.labfinder.com/");
   });
 });
