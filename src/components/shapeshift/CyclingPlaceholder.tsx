@@ -31,6 +31,8 @@ const MEDICAL_EXAMPLES = [
   "aetna member id W123456789",
   "upload my id and doctor's order",
   "labcorp near 10016",
+  "how much is a cbc without insurance",
+  "vitamin d test cost",
   "where can i get an mri near brooklyn",
   "quest open saturday near 10022",
   "fever and sore throat",
