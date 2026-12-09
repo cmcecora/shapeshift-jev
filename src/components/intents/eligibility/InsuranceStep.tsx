@@ -2,13 +2,14 @@
 
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CardCapturePanel } from "@/components/id-capture/CardCapturePanel";
 import { Input } from "@/components/ui/input";
-import { CARRIER_TILES, type Carrier } from "@/lib/carriers";
+import type { WizardExtractedFields } from "@/lib/id-capture/map-extracted";
+import { CARRIER_TILES, matchCarrier, type Carrier } from "@/lib/carriers";
 import type { EligibilityStatus } from "@/lib/eligibility";
 import type { EligibilityData } from "@/lib/parse/eligibility";
 import { CARRIERS } from "@/lib/parse/insurance";
 import { ContinueButton, FlowItem, FlowScreen, useSeeded } from "../shared";
-import { UploadSlot } from "../UploadSlot";
 import { CarrierTile } from "./CarrierTile";
 import { canContinueManual, moveTile } from "./flow";
 
@@ -61,7 +62,7 @@ export function InsuranceStep({
     // propagate: when the whole step leaves (Continue), the visible view plays its exit too.
     <AnimatePresence mode="wait" propagate>
       {form.view === "upload" ? (
-        <UploadView key="upload" onManual={() => form.setView("manual")} onContinue={onContinue} />
+        <CaptureView key="capture" form={form} />
       ) : (
         <ManualView key="manual" form={form} error={error} onSelfPay={onSelfPay} onContinue={onContinue} />
       )}
@@ -69,31 +70,40 @@ export function InsuranceStep({
   );
 }
 
-function UploadView({ onManual, onContinue }: { onManual: () => void; onContinue: () => void }) {
-  // Per view on purpose: the slots forget their photos when the view swaps away, and so does this.
-  const [front, setFront] = useState(false);
-  const [back, setBack] = useState(false);
+/**
+ * Step 1, default view: the QR → phone upload → AI extraction flow.
+ * Extraction prefills the manual form; after the user confirms the review they
+ * land on that form, prefilled and editable, and press Continue as usual.
+ * Skip = manual entry, the same escape the old photo-demo view had.
+ */
+function CaptureView({ form }: { form: InsuranceForm }) {
+  const apply = (f: WizardExtractedFields) => {
+    const carrier = f.insCompany ? matchCarrier(f.insCompany) : null;
+    if (carrier) {
+      form.setCarrier(carrier);
+      form.setOther("");
+    } else if (f.insCompany) {
+      form.setCarrier(null);
+      form.setOther(f.insCompany);
+    }
+    form.setHolder([f.firstName, f.lastName].filter(Boolean).join(" ").trim());
+    form.setMemberId(f.insMemberId);
+  };
+
   return (
     <FlowScreen className="flex flex-col gap-4">
-      <FlowItem>
-        <h2 className={title}>Upload your insurance card</h2>
-      </FlowItem>
-      <FlowItem className="grid grid-cols-2 items-start gap-3">
-        <UploadSlot label="Front of card" prompt="Tap to add the front" info="The side with your name and member ID." onChange={setFront} />
-        <UploadSlot
-          label="Back of card"
-          prompt="Tap to add the back"
-          info="The side with claims addresses and phone numbers."
-          onChange={setBack}
-        />
-      </FlowItem>
+      <CardCapturePanel
+        onPrefill={apply}
+        onComplete={(f) => {
+          apply(f);
+          form.setView("manual");
+        }}
+        onSkip={() => form.setView("manual")}
+      />
       <FlowItem className="flex justify-center">
-        <button type="button" onClick={onManual} className={linkButton} style={{ color: LF }}>
+        <button type="button" onClick={() => form.setView("manual")} className={linkButton} style={{ color: LF }}>
           Enter insurance info manually
         </button>
-      </FlowItem>
-      <FlowItem>
-        <ContinueButton disabled={!(front && back)} onClick={onContinue} hint="Add both sides of your card to continue" />
       </FlowItem>
     </FlowScreen>
   );
