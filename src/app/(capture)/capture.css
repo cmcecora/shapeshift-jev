@@ -1,0 +1,89 @@
+@import "tailwindcss" source(none);
+
+/* The (capture) route group is exactly this directory tree -- unlike
+   screenings.css, whose components live outside its route group, this
+   island's own files are the only source that needs to feed utility
+   generation. The one outside file is the shared motion helpers
+   (FlowScreen / FlowItem / AutoHeight) the upload surface reuses. */
+@source "./";
+@source "../../components/intents/shared.tsx";
+
+/* Shapeshift's tokens, mirrored from src/app/globals.css (same names, same
+   values) so the phone and the desktop card read as one product. Mirrored
+   rather than imported so this island owns its palette: globals.css also
+   loads here through the root layout, but nothing on these pages depends on
+   it. The palette is reset first, so only these colors exist here. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-background: #fafaf9;
+  --color-foreground: #1a1a19;
+  --color-card: #ffffff;
+  --color-secondary: #f4f4f2;
+  --color-muted-foreground: #706e68;
+  --color-ink-2: #57564f;
+  --color-border: #e8e7e4;
+  --color-line-strong: #d6d4cf;
+  --color-ring: #3b5bdb;
+  --color-destructive: #e03131;
+  --color-positive: #2f9e44;
+  --color-positive-text: #1f7a33;
+  --color-caution: #e8590c;
+  --color-caution-text: #bb4c19;
+  /* LabFinder purple: the only action color. */
+  --color-lf: #4a2d9c;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  /* One concentric radius scale, as in globals.css. */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+
+  --shadow-rest: 0 1px 2px rgb(26 26 25 / 0.04), 0 1px 1px rgb(26 26 25 / 0.03);
+  --shadow-float: 0 2px 4px rgb(26 26 25 / 0.04), 0 20px 48px -12px rgb(26 26 25 / 0.14);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --animate-fade-in: fade-in 240ms var(--ease-out);
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* Belt-and-suspenders: the page color, ink and font apply directly to
+   <html>/<body> so nothing depends on a utility class reaching them (and
+   iOS overscroll shows the page color, not white). */
+html {
+  background: var(--color-background);
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
+  /* globals.css turns pull-to-refresh off app-wide; the expired screens here
+     tell people to refresh, so give it back. */
+  overscroll-behavior-y: auto;
+}
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "ss01", "cv11";
+}
+button {
+  touch-action: manipulation;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+svg.lucide {
+  stroke-width: 1.75;
+}
+::selection {
+  background: color-mix(in srgb, var(--color-lf) 12%, white);
+  color: var(--color-lf);
+}

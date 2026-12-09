@@ -121,6 +121,9 @@ function intentScores(raw: string): Scores {
   // Test price: "how much is a cbc", "mri cost", "lipid panel price without insurance"
   const price = priceScore(t);
   if (price) add("price", price);
+  // Insurance eligibility: "eligibility", "am I covered for a lipid panel", "is my insurance active"
+  if (has(/\beligib\w*/, t)) add("eligibility", 8);
+  else if (has(/\b(am i covered|is (my )?(\w+ )?insurance active|check (my )?coverage|coverage check)\b/, t)) add("eligibility", 7);
   const listSeps = (t.match(/,|\band\b|&|\n/g) ?? []).length;
   if (listSeps >= 2) add("todo", 4);
   else if (listSeps === 1 && has(/^(buy|get|todo|to do|groceries)\b/, t)) add("todo", 3);
@@ -193,6 +196,8 @@ function intentScores(raw: string): Scores {
   }
   if ((s.symptoms ?? 0) >= 9) for (const k of INTENT_KEYS) if (k !== "symptoms") s[k] = Math.min(s[k] ?? 0, 2);
   if ((s.goal ?? 0) >= 4.5) s.calc = Math.min(s.calc ?? 0, 1);
+  // An eligibility check beats the insurance, payment, price and booking words that come with it.
+  if ((s.eligibility ?? 0) >= 7) for (const k of ["insurance", "payment", "price", "appointment"] as const) s[k] = Math.min(s[k] ?? 0, 3);
   return s;
 }
 

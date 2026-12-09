@@ -1,11 +1,11 @@
 "use client";
 
-import { Lock, ShieldCheck } from "lucide-react";
+import { Loader2, Lock, ShieldCheck } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CARRIERS, type InsuranceData, type Relationship } from "@/lib/parse/insurance";
-import { Field } from "./shared";
+import { Field, useSeeded } from "./shared";
 import type { CardProps } from "./types";
 import { UploadSlot } from "./UploadSlot";
 
@@ -21,17 +21,6 @@ const RELATIONS: [Relationship, string][] = [
 const pill =
   "h-8 rounded-full! border border-border px-3 text-[13px] font-medium text-muted-foreground data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background";
 
-/** Local state seeded from the parsed text: new text re-seeds it, edits in between stay. */
-function useSeeded<T>(value: T) {
-  const [state, setState] = useState(value);
-  const [prev, setPrev] = useState(value);
-  if (prev !== value) {
-    setPrev(value);
-    setState(value);
-  }
-  return [state, setState] as const;
-}
-
 export function InsuranceCard({ data, interactive }: CardProps<InsuranceData>) {
   const [carrier, setCarrier] = useSeeded(data.carrier ?? "");
   const [memberId, setMemberId] = useSeeded(data.memberId ?? "");
@@ -40,8 +29,43 @@ export function InsuranceCard({ data, interactive }: CardProps<InsuranceData>) {
   const [holder, setHolder] = useSeeded(data.holder ?? "");
   const [dob, setDob] = useState("");
   const carriersId = useId();
+  const [scan, setScan] = useState<{ status: "reading" | "done" | "error"; error?: string } | null>(null);
 
   const holderName = relationship === "self" ? "You" : holder || "Policy holder";
+
+  // One-shot read: the front card image goes to the extraction service and
+  // the fields below fill in place when the result lands.
+  const scanCard = async (file: File) => {
+    setScan({ status: "reading" });
+    try {
+      const fd = new FormData();
+      fd.append("card", file);
+      const res = await fetch("/api/extract-insurance-card", { method: "POST", body: fd });
+      const d = await res.json();
+      if (!d.ok) {
+        setScan({
+          status: "error",
+          error:
+            d.error?.code === "DOC_TYPE_REJECTED"
+              ? "That doesn&apos;t look like an insurance card. Try a clearer photo of the front."
+              : (d.error?.message ?? "Couldn't read the card."),
+        });
+        return;
+      }
+      const x = d.data;
+      if (x.insCompany) setCarrier(x.insCompany);
+      if (x.insMemberId) setMemberId(x.insMemberId.toUpperCase());
+      if (x.insGroupNumber) setGroup(x.insGroupNumber.toUpperCase());
+      const holderFull = [x.holderFirstName, x.holderLastName].filter(Boolean).join(" ").trim();
+      if (holderFull) {
+        setHolder(holderFull);
+        setRelationship("other");
+      }
+      setScan({ status: "done" });
+    } catch {
+      setScan({ status: "error", error: "Couldn't reach the extraction service. Try again." });
+    }
+  };
 
   return (
     <fieldset disabled={!interactive} className="flex min-w-0 flex-col gap-4">
@@ -116,12 +140,34 @@ export function InsuranceCard({ data, interactive }: CardProps<InsuranceData>) {
       </Field>
 
       <Field index={3} className="flex flex-col gap-3">
-        <UploadSlot label="Front of Insurance Card" prompt="Tap here to upload a photo of the front of your card" info="The side with your name and member ID." />
+        <UploadSlot
+          label="Front of Insurance Card"
+          prompt="Tap here to upload a photo of the front of your card"
+          info="The side with your name and member ID."
+          onFile={scanCard}
+        />
         <UploadSlot label="Back of Insurance Card" prompt="Tap here to upload a photo of the back of your card" info="The side with claims addresses and phone numbers." />
+
+        {/* Extraction status: the fields above fill in when the read lands. */}
+        {scan?.status === "reading" && (
+          <p className="flex items-center gap-2 text-[13px] text-ink-2" role="status">
+            <Loader2 className="size-4 animate-spin" aria-hidden /> Reading your card…
+          </p>
+        )}
+        {scan?.status === "done" && (
+          <p className="flex items-center gap-2 text-[13px] text-emerald-700 dark:text-emerald-400" role="status">
+            <ShieldCheck className="size-4" aria-hidden /> Card read — check the details above.
+          </p>
+        )}
+        {scan?.status === "error" && (
+          <p role="alert" className="text-[13px] text-destructive">
+            {scan.error}
+          </p>
+        )}
       </Field>
 
       <Field index={4} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-        <Lock className="size-3.5" aria-hidden /> Demo: these details and photos stay in this page and are never sent.
+        <Lock className="size-3.5" aria-hidden /> The front photo is read to fill in your details and isn&apos;t stored.
       </Field>
     </fieldset>
   );

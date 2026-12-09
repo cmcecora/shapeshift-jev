@@ -36,6 +36,7 @@ export const questions = {
     symptoms: "Describing a symptom, health condition or worry and asking which test to get, e.g. 'always tired' or 'test for diabetes'",
     findlab: "Looking for a lab, testing center or imaging center near a place, or its hours, without booking a time",
     price: "Asking how much a lab test or scan costs, with or without insurance",
+    eligibility: "Checking whether health insurance is active or covers a lab test: eligibility, am I covered, is my insurance active, check my coverage",
     note: "Writing a thought, idea or note that is none of the above",
     none: "Too short, unclear or unfinished to tell yet",
   }),

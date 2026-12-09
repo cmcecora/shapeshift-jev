@@ -14,7 +14,7 @@ const PREVIEWABLE = /^image\/(jpeg|png|bmp|webp|gif)$/;
  * LabFinder-style upload box: a tap/drop target that turns into a preview with Remove.
  * The file never leaves the browser; the preview is an object URL freed on remove.
  */
-export function UploadSlot({ label, prompt, info, onChange }: { label: string; prompt: string; info?: string; onChange?: (has: boolean) => void }) {
+export function UploadSlot({ label, prompt, info, onChange, onFile }: { label: string; prompt: string; info?: string; onChange?: (has: boolean) => void; onFile?: (file: File) => void }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -33,6 +33,7 @@ export function UploadSlot({ label, prompt, info, onChange }: { label: string; p
     setFile(f);
     setUrl(PREVIEWABLE.test(f.type) ? URL.createObjectURL(f) : null);
     onChange?.(true);
+    onFile?.(f);
   };
 
   const remove = () => {
