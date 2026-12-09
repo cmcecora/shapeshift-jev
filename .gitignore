@@ -45,3 +45,6 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 *.pem
+
+# ── Official carrier logos: local only, never committed ──
+/public/carriers/
