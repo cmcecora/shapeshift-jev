@@ -8,7 +8,12 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.1.222", "192.168.1.222:3006"],
   experimental: {
     serverActions: {
-      allowedOrigins: ["192.168.1.222", "192.168.1.222:3006"],
+      // "null" covers opaque-origin clients: phones that open the QR link in
+      // an in-app webview send `Origin: null` on the redeem form POST, which
+      // Next 16 otherwise aborts as a CSRF mismatch (500 -> blank page). The
+      // only client-facing action is redeemCaptureAction, token-gated and
+      // single-use, so a blind POST carries no privilege.
+      allowedOrigins: ["192.168.1.222", "192.168.1.222:3006", "null"],
     },
   },
 };
