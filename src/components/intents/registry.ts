@@ -1,5 +1,6 @@
 import {
   AlarmClock,
+  BadgeCheck,
   CalendarClock,
   Dices,
   Globe,
@@ -51,6 +52,7 @@ import { DocumentsCard } from "./DocumentsCard";
 import { SymptomsCard } from "./SymptomsCard";
 import { FindLabCard } from "./FindLabCard";
 import { PriceCard } from "./PriceCard";
+import { EligibilityCard } from "./eligibility/EligibilityCard";
 import { CountdownCard } from "./CountdownCard";
 import { GoalCard } from "./GoalCard";
 import { RandomCard } from "./RandomCard";
@@ -334,6 +336,16 @@ export const registry: Registry = {
     headerLabel: () => "Test price",
     summary: (d) => d.tests.map((t) => t.name).join(", ") || "Test price",
     Component: PriceCard,
+  },
+  eligibility: {
+    label: "Eligibility",
+    example: "insurance eligibility",
+    icon: BadgeCheck,
+    signals: [],
+    headerLabel: () => "Insurance eligibility",
+    badges: () => [{ id: "demo", label: "Demo, simulated", icon: Lock, tone: "brand" }],
+    summary: (d) => (d.carrier ? `Eligibility check · ${d.carrier.name}` : "Eligibility check"),
+    Component: EligibilityCard,
   },
   note: {
     label: "Note",

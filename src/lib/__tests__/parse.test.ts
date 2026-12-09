@@ -269,6 +269,7 @@ import { parseAppointment } from "@/lib/parse/appointment";
 import { parseInsurance } from "@/lib/parse/insurance";
 import { parseDocuments } from "@/lib/parse/documents";
 import { parsePrice } from "@/lib/parse/price";
+import { parseEligibility } from "@/lib/parse/eligibility";
 import { medicarePrice } from "@/lib/prices";
 import { TESTS } from "@/lib/parse/appointment";
 import { labfinderUrl, mapQuery, parseFindLab } from "@/lib/parse/findlab";
@@ -456,4 +457,27 @@ describe("price", () => {
   test("Medicare total when self-pay is missing", () => expect(parsePrice("mri and x-ray cost").medicareTotal).toBe(228.47));
   test("blood work dropped when specific", () =>
     expect(parsePrice("blood work and lipid panel cost").tests.map((t) => t.name)).toEqual(["Lipid panel"]));
+});
+
+describe("eligibility", () => {
+  test("carrier, space-split member ID and test", () => {
+    const d = parseEligibility("check my aetna eligibility W2847 19302 for a lipid panel");
+    expect(d.carrier?.name).toBe("Aetna");
+    expect(d.memberId).toBe("W2847 19302");
+    expect(d.tests).toEqual(["Lipid panel"]);
+  });
+  test("nothing to read", () => {
+    expect(parseEligibility("insurance eligibility")).toEqual({ carrier: null, memberId: null, holder: null, tests: [] });
+  });
+  test("Anthem tile and a long numeric ID", () => {
+    const d = parseEligibility("anthem eligibility 123456789");
+    expect(d.carrier?.name).toBe("Anthem");
+    expect(d.memberId).toBe("123456789");
+  });
+  test("a1c is a test, not an ID", () => {
+    const d = parseEligibility("a1c eligibility");
+    expect(d.memberId).toBeNull();
+    expect(d.tests).toEqual(["Hemoglobin A1c"]);
+  });
+  test("a ZIP is not an ID", () => expect(parseEligibility("eligibility 10016").memberId).toBeNull());
 });

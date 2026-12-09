@@ -85,6 +85,13 @@ const EXAMPLES: [string, string][] = [
   ["vitamin d test cost", "price"],
   ["mri price", "price"],
   ["cbc and a1c price", "price"],
+  ["eligibility", "eligibility"],
+  ["insurance eligibility", "eligibility"],
+  ["insurance eligibilty", "eligibility"],
+  ["am I covered for a lipid panel", "eligibility"],
+  ["is my insurance active", "eligibility"],
+  ["aetna member id W123456789", "insurance"],
+  ["self pay $95", "payment"],
 ];
 
 describe("mock classifier", () => {
@@ -101,7 +108,7 @@ describe("mock classifier", () => {
     expect(rawState(restrict(mockClassify("dinner with priya friday 8pm"), "medical"))).toEqual({ kind: "input" });
     expect(rawState(restrict(mockClassify("25 min focus"), "medical"))).toEqual({ kind: "input" });
   });
-  for (const t of ["book a lipid panel tomorrow near 10007", "self pay $95", "aetna member id W123456789", "upload my id", "remind me to fast before my blood test"]) {
+  for (const t of ["book a lipid panel tomorrow near 10007", "self pay $95", "aetna member id W123456789", "upload my id", "remind me to fast before my blood test", "insurance eligibility"]) {
     test(`medical mode keeps: ${t}`, () => expect(rawState(restrict(mockClassify(t), "medical")).kind).toBe("committed"));
   }
   test("short text → none", () => expect(mockClassify("a").intent.value).toBe("none"));
