@@ -13,7 +13,14 @@ const nextConfig: NextConfig = {
       // Next 16 otherwise aborts as a CSRF mismatch (500 -> blank page). The
       // only client-facing action is redeemCaptureAction, token-gated and
       // single-use, so a blind POST carries no privilege.
-      allowedOrigins: ["192.168.1.222", "192.168.1.222:3006", "null"],
+      // Production: the origin check also runs in prod — the deployed
+      // domain must be listed or every action POST is rejected.
+      allowedOrigins: [
+        "192.168.1.222",
+        "192.168.1.222:3006",
+        "null",
+        "shapeshiftui.vercel.app",
+      ],
     },
   },
 };
