@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { matchCarrier } from "@/lib/carriers";
 import { checkEligibility, DEFAULT_TESTS, DEMO_UPLOAD_ID } from "@/lib/eligibility";
-import { purposeFor, statCopy, tubeFor, visibleCards } from "../Interstitials";
+import { purposeFor, seedPlayed, statCopy, tubeFor, visibleCards } from "../Interstitials";
 
 const check = (carrier: string, memberId = "W2847 19302") => checkEligibility({ carrier: matchCarrier(carrier), memberId, holder: "" });
 
@@ -46,5 +46,24 @@ describe("visibleCards", () => {
     expect(visibleCards(475)).toBe(1);
     expect(visibleCards(300)).toBe(1);
     expect(visibleCards(0)).toBe(2);
+  });
+});
+
+describe("seedPlayed", () => {
+  test("only the cards in view play on mount; the rest wait to slide in", () => {
+    expect(Object.keys(seedPlayed({}, 1))).toEqual(["0"]);
+    expect(Object.keys(seedPlayed({}, 2))).toEqual(["0", "1"]);
+  });
+
+  test("widening the viewport adds the newly visible card and keeps existing delays", () => {
+    const one = seedPlayed({}, 1);
+    expect(seedPlayed(one, 2)).toEqual({ ...one, 1: one[0] });
+    expect(seedPlayed({ 1: 0.4 }, 2)[1]).toBe(0.4);
+  });
+
+  test("returns the same object when nothing is missing", () => {
+    const two = seedPlayed({}, 2);
+    expect(seedPlayed(two, 2)).toBe(two);
+    expect(seedPlayed(two, 1)).toBe(two);
   });
 });

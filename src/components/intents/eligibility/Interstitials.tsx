@@ -181,6 +181,12 @@ const STORIES = [
 const FIRST_PLAY = 1.1;
 const SLIDE_PLAY = 0.4;
 
+/** Card -> seconds before it plays. Cards in the first `vis` slots that have no entry yet play on mount; the rest wait to slide in. */
+export const seedPlayed = (played: Record<number, number>, vis: number) => {
+  const missing = Array.from({ length: vis }, (_, i) => i).filter((i) => played[i] === undefined);
+  return missing.length ? { ...played, ...Object.fromEntries(missing.map((i) => [i, FIRST_PLAY])) } : played;
+};
+
 /** "$N" counting up from $0 over 1.4 s once `play` is set; shows the final amount at once under reduced motion. */
 function CountUp({ to, play, delay = 0 }: { to: number; play: boolean; delay?: number }) {
   const reduce = useReducedMotion();
@@ -270,17 +276,21 @@ export function StoriesScreen({ onNext }: NextOnlyProps) {
   const reduce = useReducedMotion();
   const viewport = useRef<HTMLDivElement>(null);
   const [vis, setVis] = useState(2);
+  // Card -> seconds before it plays. Seeded from the first measurement so a phone's peeking card waits; each slide plays the card sliding in.
+  const [played, setPlayed] = useState<Record<number, number>>({});
   useEffect(() => {
     const el = viewport.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setVis(visibleCards(el.clientWidth)));
+    const ro = new ResizeObserver(() => {
+      const n = visibleCards(el.clientWidth);
+      setVis(n);
+      setPlayed((p) => seedPlayed(p, n));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
   const [idx, setIdx] = useState(0);
-  // Card -> seconds before it plays. The first two play on mount; the card sliding in plays after each slide.
-  const [played, setPlayed] = useState<Record<number, number>>({ 0: FIRST_PLAY, 1: FIRST_PLAY });
   const maxIdx = Math.max(0, STORIES.length - vis);
   const at = Math.min(idx, maxIdx);
   const slide = (to: number) => {
