@@ -1,15 +1,38 @@
 "use client";
 
 import { ArrowRight, Phone, Siren } from "lucide-react";
-import { useContext } from "react";
+import { useContext, useEffect, useState } from "react";
 import type { SymptomsData } from "@/lib/parse/symptoms";
+import type { TestLookup } from "@/app/api/tests/route";
 import { DraftContext, Field, Missing } from "./shared";
 import type { CardProps } from "./types";
 
 const LF = "#4a2d9c";
 
-export function SymptomsCard({ data, interactive }: CardProps<SymptomsData>) {
+type Row = { name: string; checks: string | null; fasting?: boolean };
+
+export function SymptomsCard({ data, interactive, text }: CardProps<SymptomsData>) {
   const draft = useContext(DraftContext);
+  const [lookup, setLookup] = useState<TestLookup | null>(null);
+
+  // Once committed (not while a ghost preview), swap the hand-curated list for
+  // the DB graph: same typed term, ALL mapped lab/imaging tests, scrollable.
+  useEffect(() => {
+    if (!interactive || !text || text.trim().length < 2) return;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      fetch(`/api/tests?q=${encodeURIComponent(text.trim())}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && !cancelled) setLookup(d);
+        })
+        .catch(() => {});
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [interactive, text]);
 
   if (data.emergency) {
     return (
@@ -40,6 +63,9 @@ export function SymptomsCard({ data, interactive }: CardProps<SymptomsData>) {
     );
   }
 
+  const dbTests = lookup?.tests ?? [];
+  const rows: Row[] = dbTests.length ? dbTests : data.tests;
+
   return (
     <div className="flex flex-col gap-3">
       <Field index={0} className="flex flex-col gap-2">
@@ -50,19 +76,23 @@ export function SymptomsCard({ data, interactive }: CardProps<SymptomsData>) {
             </span>
           ))}
         </div>
-        <p className="text-[14px] leading-5 text-ink-2">{data.topics[0].why}</p>
+        <p className="text-[14px] leading-5 text-ink-2">
+          {dbTests.length && lookup?.entity
+            ? `${lookup.entity.name} · ${dbTests.length} related ${dbTests.length === 1 ? "test" : "tests"}`
+            : data.topics[0].why}
+        </p>
       </Field>
 
       <Field index={1}>
-        <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
-          {data.tests.map((test) => (
+        <ul className="flex max-h-[320px] flex-col divide-y divide-border overflow-y-auto overscroll-contain rounded-xl border border-border">
+          {rows.map((test) => (
             <li key={test.name} className="flex items-center gap-3 px-3 py-2.5">
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-[14px] font-semibold">
                   {test.name}
                   {test.fasting && <span className="ms-2 text-[11px] font-medium text-caution-text">Fasting</span>}
                 </span>
-                <span className="text-[12px] text-muted-foreground">{test.checks}</span>
+                {test.checks && <span className="text-[12px] text-muted-foreground">{test.checks}</span>}
               </span>
               <button
                 type="button"

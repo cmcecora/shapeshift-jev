@@ -20,13 +20,15 @@ type Props<K extends CardIntent> = {
   signals: GatedSignals;
   readiness: MotionValue<number>;
   ghost: boolean;
+  /** The raw input text, for cards that look up data after commit. */
+  text?: string;
   /** Reopened from the saved list: Enter saves, Esc cancels. */
   editing?: boolean;
   onConfirm: () => void;
   onClear: () => void;
 };
 
-export function CardView<K extends CardIntent>({ intent, data, signals, readiness, ghost, editing, onConfirm, onClear }: Props<K>) {
+export function CardView<K extends CardIntent>({ intent, data, signals, readiness, ghost, text, editing, onConfirm, onClear }: Props<K>) {
   const def = registry[intent];
   const reduce = useReducedMotion();
   const Icon = def.headerIcon?.(signals, data) ?? def.icon;
@@ -75,7 +77,7 @@ export function CardView<K extends CardIntent>({ intent, data, signals, readines
           exit={reduce ? { opacity: 0, transition: tween.exit } : { opacity: 0, scale: 0.98, filter: "blur(4px)", transition: tween.exit }}
           transition={reduce ? tween.fade : { ...spring.settle, delay: 0.04 }}
         >
-          <Body data={data} signals={signals} interactive={!ghost} />
+          <Body data={data} signals={signals} interactive={!ghost} text={text} />
         </motion.div>
       </AnimatePresence>
 

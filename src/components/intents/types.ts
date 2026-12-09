@@ -9,6 +9,8 @@ export type CardProps<D> = {
   signals: GatedSignals;
   /** False while the card is a ghost preview. */
   interactive: boolean;
+  /** The raw input text, for cards that look up data after commit. */
+  text?: string;
 };
 
 export type BadgeSpec = { id: string; label: string; icon?: LucideIcon; tone?: "caution" | "brand" };
