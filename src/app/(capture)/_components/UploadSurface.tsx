@@ -466,6 +466,8 @@ function SlotCard({
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
+          // Clear the value so picking the same file again still fires change.
+          e.target.value = "";
           if (file) onFile(docType, file);
         }}
       />
@@ -476,6 +478,8 @@ function SlotCard({
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
+          // Clear the value so picking the same file again still fires change.
+          e.target.value = "";
           if (file) onFile(docType, file);
         }}
       />
@@ -659,18 +663,33 @@ export function UploadSurface({
   const getUploadToken = (docType: DocumentSlot, file: File) => {
     const key = `${docType}:${file.name}:${file.size}:${file.lastModified}`;
     if (issueRequestRef.current?.key !== key) {
-      issueRequestRef.current = {
-        key,
-        promise: fetch(`/api/id-capture/sessions/${uploadToken}/upload-token`, {
+      const promise = fetch(
+        `/api/id-capture/sessions/${uploadToken}/upload-token`,
+        {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ docType }),
-        }).then(async (res) => ({
-          ok: res.ok,
-          status: res.status,
-          body: (await res.json().catch(() => null)) as unknown,
-        })),
+        },
+      ).then(async (res) => ({
+        ok: res.ok,
+        status: res.status,
+        body: (await res.json().catch(() => null)) as unknown,
+      }));
+      issueRequestRef.current = { key, promise };
+      // The cache stops a double-fire from issuing two tokens; it must not
+      // replay a failure. A failed issue is forgotten so retrying the same
+      // file asks the server again.
+      const forget = () => {
+        if (issueRequestRef.current?.promise === promise) {
+          issueRequestRef.current = null;
+        }
       };
+      promise.then(
+        (r) => {
+          if (!r.ok || !(r.body as { ok?: boolean } | null)?.ok) forget();
+        },
+        forget,
+      );
     }
     return issueRequestRef.current.promise;
   };
@@ -780,17 +799,26 @@ export function UploadSurface({
             contentType: uploadFile.type,
             onUploadProgress: ({ percentage }) => {
               if (!aliveRef.current) return;
-              setSlots((prev) => ({
-                ...prev,
-                [docType]: {
-                  kind: "uploading",
-                  progress: Math.round(percentage),
-                  fileName: file.name,
-                },
-              }));
+              // The SDK throttles progress and sends a final 100% after the
+              // PUT resolves, so a late call can land after the slot already
+              // settled (success or error). Only an uploading slot takes it.
+              setSlots((prev) =>
+                prev[docType].kind !== "uploading"
+                  ? prev
+                  : {
+                      ...prev,
+                      [docType]: {
+                        kind: "uploading",
+                        progress: Math.round(percentage),
+                        fileName: file.name,
+                      },
+                    },
+              );
             },
           });
         } catch (err) {
+          // The PUT failed: a retry of the same file gets a fresh token.
+          issueRequestRef.current = null;
           if (!aliveRef.current) return;
           // D-07 mapping: SDK errors are distinguished, everything else is
           // the generic network failure. A stalled percentage is still
