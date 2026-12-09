@@ -51,15 +51,17 @@ export async function GET(request: Request) {
 
   try {
     const pattern = `%${q}%`;
-    // Exact-name match first, then rows that actually have test edges
-    // (only 8,043 of 37,453 symptoms are junctioned), then alphabetical.
+    // Exact-name match first, then rows that actually have lab test edges, then
+    // alphabetical. Lab = blood/imaging: the 'other' type is LOINC survey and
+    // assessment codes (e.g. "CMS - Skin Conditions") that are not orderable tests.
     const symptomRows = (await sql`
       SELECT s.id, COALESCE(s.common_name, s.name) AS name FROM symptoms s
       WHERE lower(s.name) LIKE ${pattern}
          OR lower(COALESCE(s.common_name, '')) LIKE ${pattern}
          OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(s.aliases) a WHERE lower(a) LIKE ${pattern})
       ORDER BY (lower(s.name) = ${q} OR lower(COALESCE(s.common_name, '')) = ${q}) DESC,
-               (s.id IN (SELECT symptom_id FROM symptoms_tests)) DESC,
+               EXISTS (SELECT 1 FROM symptoms_tests st JOIN tests lt ON lt.id = st.test_id
+                       WHERE st.symptom_id = s.id AND lt.type IN ('blood', 'imaging')) DESC,
                s.name
       LIMIT 1`) as { id: number; name: string }[];
 
@@ -71,7 +73,7 @@ export async function GET(request: Request) {
       const t = (await sql`
         SELECT COALESCE(t.common_name, t.name) AS name, t.description, t.type, t.preparation_info
         FROM symptoms_tests st JOIN tests t ON t.id = st.test_id
-        WHERE st.symptom_id = ${symptom.id} ORDER BY t.name`) as TestRow[];
+        WHERE st.symptom_id = ${symptom.id} AND t.type IN ('blood', 'imaging') ORDER BY t.name`) as TestRow[];
       if (t.length) {
         entity = { kind: "symptom", id: symptom.id, name: symptom.name };
         tests = t;
@@ -84,7 +86,9 @@ export async function GET(request: Request) {
         WHERE lower(d.name) LIKE ${pattern}
            OR lower(COALESCE(d.common_name, '')) LIKE ${pattern}
         ORDER BY (lower(d.name) = ${q} OR lower(COALESCE(d.common_name, '')) = ${q}) DESC,
-                 (d.id IN (SELECT disease_id FROM diseases_tests)) DESC,
+                 -- EXISTS, not IN (SELECT ...): IN scanned all ~1M edges (24s for "diabetes").
+                 EXISTS (SELECT 1 FROM diseases_tests dt JOIN tests lt ON lt.id = dt.test_id
+                         WHERE dt.disease_id = d.id AND lt.type IN ('blood', 'imaging')) DESC,
                  d.name
         LIMIT 1`) as { id: number; name: string }[];
       const disease = diseaseRows[0];
@@ -92,7 +96,7 @@ export async function GET(request: Request) {
         const t = (await sql`
           SELECT COALESCE(t.common_name, t.name) AS name, t.description, t.type, t.preparation_info
           FROM diseases_tests dt JOIN tests t ON t.id = dt.test_id
-          WHERE dt.disease_id = ${disease.id} ORDER BY t.name`) as TestRow[];
+          WHERE dt.disease_id = ${disease.id} AND t.type IN ('blood', 'imaging') ORDER BY t.name`) as TestRow[];
         entity = { kind: "disease", id: disease.id, name: disease.name };
         tests = t;
       }
