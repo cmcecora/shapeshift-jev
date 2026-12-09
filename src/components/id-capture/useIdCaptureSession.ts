@@ -200,7 +200,10 @@ export function useIdCaptureSession(
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    poll(); // D-15: first tick fires immediately on mount
+    // The first tick is deferred one microtask so no setState runs
+    // synchronously inside the effect (react-hooks set-state-in-effect).
+    // poll() awaits before any state update, so behavior is unchanged.
+    queueMicrotask(poll); // D-15: first tick fires immediately on mount
 
     const onVisibilityChange = () => {
       if (document.visibilityState !== "hidden") {

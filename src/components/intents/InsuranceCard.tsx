@@ -47,7 +47,7 @@ export function InsuranceCard({ data, interactive }: CardProps<InsuranceData>) {
           status: "error",
           error:
             d.error?.code === "DOC_TYPE_REJECTED"
-              ? "That doesn't look like an insurance card. Try a clearer photo of the front."
+              ? "That doesn&apos;t look like an insurance card. Try a clearer photo of the front."
               : (d.error?.message ?? "Couldn't read the card."),
         });
         return;
@@ -167,7 +167,7 @@ export function InsuranceCard({ data, interactive }: CardProps<InsuranceData>) {
       </Field>
 
       <Field index={4} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-        <Lock className="size-3.5" aria-hidden /> The front photo is read to fill in your details and isn't stored.
+        <Lock className="size-3.5" aria-hidden /> The front photo is read to fill in your details and isn&apos;t stored.
       </Field>
     </fieldset>
   );
