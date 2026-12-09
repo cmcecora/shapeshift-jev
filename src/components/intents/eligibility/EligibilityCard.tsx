@@ -3,8 +3,9 @@
 import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checkEligibility, DEFAULT_TESTS, DEMO_UPLOAD_ID, type EligibilityInput, type EligibilityResult } from "@/lib/eligibility";
+import { spring } from "@/lib/motion";
 import type { EligibilityData } from "@/lib/parse/eligibility";
-import { Steps } from "../shared";
+import { AutoHeight, Steps } from "../shared";
 import type { CardProps } from "../types";
 import { CheckingScreen } from "./CheckingScreen";
 import { CoverageScreen } from "./CoverageScreen";
@@ -94,39 +95,43 @@ export function EligibilityCard({ data, interactive }: CardProps<EligibilityData
     <fieldset disabled={!interactive} className="flex min-w-0 flex-col gap-4">
       <Steps names={STEP_NAMES} step={stepOf(shown)} onBack={back && (() => go(back))} />
 
-      <AnimatePresence
-        mode="wait"
-        initial={false}
-        onExitComplete={() => {
-          busy.current = false;
-        }}
-      >
-        {shown === "insurance" && <InsuranceStep key="insurance" form={form} error={error} onSelfPay={selfPay} onContinue={submit} />}
-        {shown === "checking" && submitted && (
-          <CheckingScreen
-            key="checking"
-            carrierName={submitted.input.carrier?.name ?? "your plan"}
-            carrier={submitted.input.carrier}
-            waitMs={submitted.res.waitMs}
-            onDone={() => go(submitted.res.status === "active" ? "stat" : "insurance")}
-          />
-        )}
-        {shown === "stat" && result && <StatScreen key="stat" result={result} uploadDemo={uploadDemo} onNext={() => go(nextOf("stat"))} />}
-        {shown === "covered" && <CoveredScreen key="covered" tests={tests} onNext={() => go(nextOf("covered"))} />}
-        {shown === "stories" && <StoriesScreen key="stories" onNext={() => go(nextOf("stories"))} />}
-        {shown === "labs" && <LabsScreen key="labs" onNext={() => go(nextOf("labs"))} />}
-        {shown === "coverage" && (
-          <CoverageScreen
-            key="coverage"
-            result={selfPayOnly ? null : result}
-            selfPayOnly={selfPayOnly}
-            uploadDemo={uploadDemo}
-            tests={tests}
-            memberId={submitted?.input.memberId ?? ""}
-            carrier={carrier}
-          />
-        )}
-      </AnimatePresence>
+      <AutoHeight transition={spring.morphHalf}>
+        <AnimatePresence
+          mode="wait"
+          initial={false}
+          onExitComplete={() => {
+            busy.current = false;
+          }}
+        >
+          {shown === "insurance" && <InsuranceStep key="insurance" form={form} error={error} onSelfPay={selfPay} onContinue={submit} />}
+          {shown === "checking" && submitted && (
+            <CheckingScreen
+              key="checking"
+              carrierName={submitted.input.carrier?.name ?? "your plan"}
+              carrier={submitted.input.carrier}
+              waitMs={submitted.res.waitMs}
+              onDone={() => go(submitted.res.status === "active" ? "stat" : "insurance")}
+            />
+          )}
+          {shown === "stat" && result && (
+            <StatScreen key="stat" result={result} uploadDemo={uploadDemo} onNext={() => go(nextOf("stat"))} />
+          )}
+          {shown === "covered" && <CoveredScreen key="covered" tests={tests} onNext={() => go(nextOf("covered"))} />}
+          {shown === "stories" && <StoriesScreen key="stories" onNext={() => go(nextOf("stories"))} />}
+          {shown === "labs" && <LabsScreen key="labs" onNext={() => go(nextOf("labs"))} />}
+          {shown === "coverage" && (
+            <CoverageScreen
+              key="coverage"
+              result={selfPayOnly ? null : result}
+              selfPayOnly={selfPayOnly}
+              uploadDemo={uploadDemo}
+              tests={tests}
+              memberId={submitted?.input.memberId ?? ""}
+              carrier={carrier}
+            />
+          )}
+        </AnimatePresence>
+      </AutoHeight>
     </fieldset>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion, useSpring, useTransform, type Variants } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, useSpring, useTransform, type Transition, type Variants } from "motion/react";
 import { ArrowRight, ChevronLeft, Plus, type LucideIcon } from "lucide-react";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { easeOut, flow, spring, tween } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -216,15 +216,48 @@ const flowScreenReduced: Variants = {
 };
 
 /**
- * One screen of a multi-screen card. Wrap it in `<AnimatePresence mode="wait" initial={false}>`
- * keyed by screen: the exit plays first, then the shell resizes, then `FlowItem` children
- * stagger in after a short beat. It never sets a height: the shell's layout animation owns that.
+ * One screen of a multi-screen card. Wrap the screens in `<AutoHeight>` and
+ * `<AnimatePresence mode="wait" initial={false}>` keyed by screen: the exit plays first, then the
+ * card resizes, then `FlowItem` children stagger in after a short beat.
  */
 export function FlowScreen({ children, className }: { children: ReactNode; className?: string }) {
   const reduce = useReducedMotion();
   return (
     <motion.div variants={reduce ? flowScreenReduced : flowScreen} initial="hidden" animate="show" exit="exit" className={className}>
       {children}
+    </motion.div>
+  );
+}
+
+// Room for focus rings at the clipped edges: the box is this much larger than its content on every side.
+const AUTO_HEIGHT_PAD = 4;
+
+/**
+ * Springs its height to fit its content whenever the content resizes. A card that swaps its own
+ * screens needs this: MorphContainer's layout animation only runs when the shell itself re-renders,
+ * so a card's internal state change would otherwise snap the card to its new size in one frame.
+ * It always animates toward the latest measured height, so it can't snap back mid-transition.
+ */
+export function AutoHeight({ children, transition }: { children: ReactNode; transition: Transition }) {
+  const reduce = useReducedMotion();
+  const inner = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | "auto">("auto");
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHeight(el.offsetHeight + 2 * AUTO_HEIGHT_PAD));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <motion.div
+      initial={false}
+      animate={{ height }}
+      transition={reduce ? { duration: 0 } : transition}
+      className="overflow-hidden"
+      style={{ margin: -AUTO_HEIGHT_PAD, padding: AUTO_HEIGHT_PAD }}
+    >
+      <div ref={inner}>{children}</div>
     </motion.div>
   );
 }
