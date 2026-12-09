@@ -1,12 +1,12 @@
 "use client";
 
-import { ChevronLeft, CircleCheck, CreditCard, Landmark, Lock, ShieldCheck } from "lucide-react";
+import { CircleCheck, CreditCard, Landmark, Lock, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { notify } from "@/lib/notify";
 import { cardBrand, expiryValid, formatCardNumber, formatExpiry, luhn, type PaymentData } from "@/lib/parse/payment";
 import { cn } from "@/lib/utils";
-import { Field } from "./shared";
+import { ContinueButton, Field, Steps } from "./shared";
 import type { CardProps } from "./types";
 
 /**
@@ -70,7 +70,7 @@ export function PaymentCard({ data, interactive }: CardProps<PaymentData>) {
 
   return (
     <fieldset disabled={!interactive} className="flex min-w-0 flex-col gap-4">
-      <Steps step={step} onBack={step > 1 ? () => setStep((s) => (s - 1) as 1 | 2) : null} />
+      <Steps names={STEP_NAMES} step={step} onBack={step > 1 ? () => setStep((s) => (s - 1) as 1 | 2) : null} />
 
       {step === 1 && (
         <>
@@ -105,7 +105,7 @@ export function PaymentCard({ data, interactive }: CardProps<PaymentData>) {
               I understand and agree to the <Ref>TABN</Ref>.
             </Check>
           </Field>
-          <NextButton disabled={!tabn} onClick={() => setStep(2)} hint="Agree to the TABN to continue" />
+          <ContinueButton disabled={!tabn} onClick={() => setStep(2)} hint="Agree to the TABN to continue" />
         </>
       )}
 
@@ -259,7 +259,7 @@ export function PaymentCard({ data, interactive }: CardProps<PaymentData>) {
               )}
             </div>
           </Field>
-          <NextButton disabled={!paymentOk} onClick={() => setStep(3)} hint="Enter your card details to continue" />
+          <ContinueButton disabled={!paymentOk} onClick={() => setStep(3)} hint="Enter your card details to continue" />
         </>
       )}
 
@@ -465,48 +465,3 @@ function SignaturePad({ onChange }: { onChange: (signed: boolean) => void }) {
 }
 
 const STEP_NAMES = ["Plan", "Payment info", "Sign and confirm"] as const;
-
-/** Three-step progress, styled like LabFinder's checkout tabs. */
-function Steps({ step, onBack }: { step: 1 | 2 | 3; onBack: (() => void) | null }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex min-h-6 items-center gap-2 text-[13px] font-medium">
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Back to the previous step"
-            className="text-ink-2 hover:bg-secondary -ms-1 grid size-6 place-items-center rounded-full"
-          >
-            <ChevronLeft className="size-4" aria-hidden />
-          </button>
-        )}
-        <span style={{ color: LF }}>
-          Step {step} of 3 · {STEP_NAMES[step - 1]}
-        </span>
-      </div>
-      <div className="grid grid-cols-3 gap-1.5" aria-hidden>
-        {STEP_NAMES.map((n, i) => (
-          <span key={n} className="bg-secondary h-1 rounded-full" style={i < step ? { background: LF } : undefined} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function NextButton({ disabled, onClick, hint }: { disabled: boolean; onClick: () => void; hint: string }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onClick}
-        className="h-12 rounded-full text-[16px] font-medium text-white transition-opacity disabled:opacity-50"
-        style={{ background: LF }}
-      >
-        Continue
-      </button>
-      {disabled && <span className="text-muted-foreground text-center text-[12px]">{hint}</span>}
-    </div>
-  );
-}

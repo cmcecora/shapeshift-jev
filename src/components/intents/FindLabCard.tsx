@@ -5,7 +5,7 @@ import { useContext, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { labfinderUrl, LABFINDER_SLUGS, mapQuery, type FindLabData } from "@/lib/parse/findlab";
-import { DraftContext, Field } from "./shared";
+import { DraftContext, Field, useSeeded } from "./shared";
 import type { CardProps } from "./types";
 
 const LF = "#4a2d9c";
@@ -14,17 +14,6 @@ const COMPANY_CHIPS = [ANY, ...Object.keys(LABFINDER_SLUGS)];
 
 const pill =
   "h-8 rounded-full! border border-border px-3 text-[13px] font-medium text-muted-foreground data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background";
-
-/** Local state seeded from the parsed text: new text re-seeds it, edits in between stay. */
-function useSeeded<T>(value: T) {
-  const [state, setState] = useState(value);
-  const [prev, setPrev] = useState(value);
-  if (prev !== value) {
-    setPrev(value);
-    setState(value);
-  }
-  return [state, setState] as const;
-}
 
 /**
  * Finds real lab locations without inventing any: a Google map for the search, plus

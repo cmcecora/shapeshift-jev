@@ -1,13 +1,27 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion, useSpring, useTransform } from "motion/react";
-import { Plus, type LucideIcon } from "lucide-react";
-import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { spring, tween } from "@/lib/motion";
+import { AnimatePresence, motion, useReducedMotion, useSpring, useTransform, type Variants } from "motion/react";
+import { ArrowRight, ChevronLeft, Plus, type LucideIcon } from "lucide-react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { easeOut, flow, spring, tween } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+
+// LabFinder's purple.
+const LF = "#4a2d9c";
 
 /** Lets a card write back into the main input — the text stays the source of truth. */
 export const DraftContext = createContext<{ append: (snippet: string) => void; replace: (text: string) => void } | null>(null);
+
+/** Local state seeded from the parsed text: new text re-seeds it, edits in between stay. */
+export function useSeeded<T>(value: T) {
+  const [state, setState] = useState(value);
+  const [prev, setPrev] = useState(value);
+  if (prev !== value) {
+    setPrev(value);
+    setState(value);
+  }
+  return [state, setState] as const;
+}
 
 const placeholderClass =
   "inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-line-strong px-2.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground";
@@ -127,6 +141,166 @@ export function HeroNumber({ children, className }: { children: ReactNode; class
 
 export function Meta({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("text-[13px] leading-[18px] font-medium text-muted-foreground", className)}>{children}</div>;
+}
+
+/** N-step progress, styled like LabFinder's checkout tabs. */
+export function Steps({ names, step, onBack }: { names: readonly string[]; step: number; onBack: (() => void) | null }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex min-h-6 items-center gap-2 text-[13px] font-medium">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to the previous step"
+            className="text-ink-2 hover:bg-secondary -ms-1 grid size-6 place-items-center rounded-full"
+          >
+            <ChevronLeft className="size-4" aria-hidden />
+          </button>
+        )}
+        <span style={{ color: LF }}>
+          Step {step} of {names.length} · {names[step - 1]}
+        </span>
+      </div>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${names.length}, minmax(0, 1fr))` }} aria-hidden>
+        {names.map((n, i) => (
+          <span key={n} className="bg-secondary h-1 rounded-full" style={i < step ? { background: LF } : undefined} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Full-width purple pill; when disabled it shows `hint` underneath. */
+export function ContinueButton({
+  disabled,
+  onClick,
+  hint,
+  children = "Continue",
+}: {
+  disabled: boolean;
+  onClick: () => void;
+  hint: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onClick}
+        className="h-12 rounded-full text-[16px] font-medium text-white transition-opacity disabled:opacity-50"
+        style={{ background: LF }}
+      >
+        {children}
+      </button>
+      {disabled && <span className="text-muted-foreground text-center text-[12px]">{hint}</span>}
+    </div>
+  );
+}
+
+const flowScreen: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: flow.stagger, delayChildren: flow.beat } },
+  exit: { opacity: 0, y: -6, transition: { duration: flow.out, ease: easeOut } },
+};
+const flowItem: Variants = {
+  hidden: { opacity: 0, y: 10 },
+  show: { opacity: 1, y: 0, transition: { duration: flow.in, ease: easeOut } },
+};
+// Reduced motion: the screen alone crossfades; items ride along, so there is no stagger.
+const flowScreenReduced: Variants = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: tween.fade },
+  exit: { opacity: 0, transition: tween.fade },
+};
+
+/**
+ * One screen of a multi-screen card. Wrap it in `<AnimatePresence mode="wait" initial={false}>`
+ * keyed by screen: the exit plays first, then the shell resizes, then `FlowItem` children
+ * stagger in after a short beat. It never sets a height: the shell's layout animation owns that.
+ */
+export function FlowScreen({ children, className }: { children: ReactNode; className?: string }) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div variants={reduce ? flowScreenReduced : flowScreen} initial="hidden" animate="show" exit="exit" className={className}>
+      {children}
+    </motion.div>
+  );
+}
+
+/** A child of `FlowScreen` that staggers in. */
+export function FlowItem({ children, className }: { children: ReactNode; className?: string }) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div variants={reduce ? undefined : flowItem} className={className}>
+      {children}
+    </motion.div>
+  );
+}
+
+/** Words that reveal one after another once the screen body has settled. `accent` renders bold, in LabFinder purple. */
+export function WordReveal({ text, accent, className }: { text: string; accent?: string; className?: string }) {
+  const reduce = useReducedMotion();
+  const from = accent ? text.indexOf(accent) : -1;
+  const words = [...text.matchAll(/\S+/g)].map((m) => ({
+    word: m[0],
+    accented: from >= 0 && m.index < from + (accent?.length ?? 0) && m.index + m[0].length > from,
+  }));
+  return (
+    <span className={className}>
+      {words.map(({ word, accented }, i) => (
+        <span key={i}>
+          {i > 0 && " "}
+          <motion.span
+            className={cn("inline-block", accented && "font-bold")}
+            style={accented ? { color: LF } : undefined}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4, filter: "blur(3px)" }}
+            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={reduce ? tween.fade : { duration: flow.word, delay: flow.wordDelay + i * flow.wordStagger, ease: easeOut }}
+          >
+            {word}
+          </motion.span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Black pill with an arrow. Press scales to 0.97 and grays; `onNext` fires after a short hold, once. */
+export function NextPill({ onNext, children = "Next" }: { onNext: () => void; children?: ReactNode }) {
+  const reduce = useReducedMotion();
+  const [held, setHeld] = useState(false);
+  const busy = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const press = () => {
+    if (busy.current) return;
+    busy.current = true;
+    setHeld(true);
+    timer.current = setTimeout(() => {
+      busy.current = false;
+      setHeld(false);
+      onNext();
+    }, flow.hold * 1000);
+  };
+
+  return (
+    <motion.button
+      type="button"
+      onClick={press}
+      animate={{ scale: held && !reduce ? 0.97 : 1 }}
+      transition={reduce ? tween.fade : spring.snappy}
+      className={cn(
+        "inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-[16px] font-medium text-white transition-colors duration-150 ease-out",
+        held ? "bg-[#6b6963]" : "bg-black",
+      )}
+    >
+      {children}
+      <ArrowRight className="size-4" aria-hidden />
+    </motion.button>
+  );
 }
 
 export function formatWhen(date: Date, hasTime: boolean, now = new Date()) {

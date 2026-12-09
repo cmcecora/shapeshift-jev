@@ -5,7 +5,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CARRIERS, type InsuranceData, type Relationship } from "@/lib/parse/insurance";
-import { Field } from "./shared";
+import { Field, useSeeded } from "./shared";
 import type { CardProps } from "./types";
 import { UploadSlot } from "./UploadSlot";
 
@@ -20,17 +20,6 @@ const RELATIONS: [Relationship, string][] = [
 
 const pill =
   "h-8 rounded-full! border border-border px-3 text-[13px] font-medium text-muted-foreground data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background";
-
-/** Local state seeded from the parsed text: new text re-seeds it, edits in between stay. */
-function useSeeded<T>(value: T) {
-  const [state, setState] = useState(value);
-  const [prev, setPrev] = useState(value);
-  if (prev !== value) {
-    setPrev(value);
-    setState(value);
-  }
-  return [state, setState] as const;
-}
 
 export function InsuranceCard({ data, interactive }: CardProps<InsuranceData>) {
   const [carrier, setCarrier] = useSeeded(data.carrier ?? "");
