@@ -10,9 +10,9 @@
 
 /* Shapeshift's tokens, mirrored from src/app/globals.css (same names, same
    values) so the phone and the desktop card read as one product. Mirrored
-   rather than imported: globals.css pulls in the full app scan and shadcn,
-   which this island deliberately leaves out. The palette is reset first, so
-   only these colors exist here. */
+   rather than imported so this island owns its palette: globals.css also
+   loads here through the root layout, but nothing on these pages depends on
+   it. The palette is reset first, so only these colors exist here. */
 @theme {
   --color-*: initial;
   --color-white: #ffffff;
@@ -63,6 +63,9 @@ html {
   background: var(--color-background);
   color-scheme: light;
   -webkit-tap-highlight-color: transparent;
+  /* globals.css turns pull-to-refresh off app-wide; the expired screens here
+     tell people to refresh, so give it back. */
+  overscroll-behavior-y: auto;
 }
 body {
   background: var(--color-background);
