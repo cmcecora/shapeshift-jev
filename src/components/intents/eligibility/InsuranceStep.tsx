@@ -10,6 +10,7 @@ import type { EligibilityStatus } from "@/lib/eligibility";
 import type { EligibilityData } from "@/lib/parse/eligibility";
 import { CARRIERS } from "@/lib/parse/insurance";
 import { ContinueButton, FlowItem, FlowScreen, useSeeded } from "../shared";
+import { UploadSlot } from "../UploadSlot";
 import { CarrierTile } from "./CarrierTile";
 import { canContinueManual, moveTile } from "./flow";
 
@@ -18,7 +19,8 @@ const LF = "#4a2d9c";
 const TILE_STAGGER = 0.03;
 const tileGrid: Variants = { hidden: {}, show: { transition: { staggerChildren: TILE_STAGGER } } };
 
-export type View = "upload" | "manual";
+/** capture (phone/QR, default) → upload (the original two-photo layout) → manual (carrier grid). */
+export type View = "capture" | "upload" | "manual";
 export type InsuranceError = Exclude<EligibilityStatus, "active">;
 
 /**
@@ -27,7 +29,7 @@ export type InsuranceError = Exclude<EligibilityStatus, "active">;
  * pre-fill from the typed text; the group number is not used by the check.
  */
 export function useInsuranceForm(data: EligibilityData) {
-  const [view, setView] = useSeeded<View>(data.memberId ? "manual" : "upload");
+  const [view, setView] = useSeeded<View>(data.memberId ? "manual" : "capture");
   const [carrier, setCarrier] = useSeeded<Carrier | null>(data.carrier);
   const [holder, setHolder] = useSeeded(data.holder ?? "");
   const [memberId, setMemberId] = useSeeded(data.memberId ?? "");
@@ -61,8 +63,10 @@ export function InsuranceStep({
   return (
     // propagate: when the whole step leaves (Continue), the visible view plays its exit too.
     <AnimatePresence mode="wait" propagate>
-      {form.view === "upload" ? (
+      {form.view === "capture" ? (
         <CaptureView key="capture" form={form} />
+      ) : form.view === "upload" ? (
+        <UploadView key="upload" onManual={() => form.setView("manual")} onContinue={onContinue} />
       ) : (
         <ManualView key="manual" form={form} error={error} onSelfPay={onSelfPay} onContinue={onContinue} />
       )}
@@ -74,7 +78,8 @@ export function InsuranceStep({
  * Step 1, default view: the QR → phone upload → AI extraction flow.
  * Extraction prefills the manual form; after the user confirms the review they
  * land on that form, prefilled and editable, and press Continue as usual.
- * Skip = manual entry, the same escape the old photo-demo view had.
+ * The panel's own "Enter insurance info manually" link (which also cancels any live session) and a
+ * dead session both lead to the original photo-upload layout, whose own link leads to the carrier grid.
  */
 function CaptureView({ form }: { form: InsuranceForm }) {
   const apply = (f: WizardExtractedFields) => {
@@ -98,12 +103,37 @@ function CaptureView({ form }: { form: InsuranceForm }) {
           apply(f);
           form.setView("manual");
         }}
-        onSkip={() => form.setView("manual")}
+        onSkip={() => form.setView("upload")}
       />
+    </FlowScreen>
+  );
+}
+
+function UploadView({ onManual, onContinue }: { onManual: () => void; onContinue: () => void }) {
+  // Per view on purpose: the slots forget their photos when the view swaps away, and so does this.
+  const [front, setFront] = useState(false);
+  const [back, setBack] = useState(false);
+  return (
+    <FlowScreen className="flex flex-col gap-4">
+      <FlowItem>
+        <h2 className={title}>Upload your insurance card</h2>
+      </FlowItem>
+      <FlowItem className="grid grid-cols-2 items-start gap-3">
+        <UploadSlot label="Front of card" prompt="Tap to add the front" info="The side with your name and member ID." onChange={setFront} />
+        <UploadSlot
+          label="Back of card"
+          prompt="Tap to add the back"
+          info="The side with claims addresses and phone numbers."
+          onChange={setBack}
+        />
+      </FlowItem>
       <FlowItem className="flex justify-center">
-        <button type="button" onClick={() => form.setView("manual")} className={linkButton} style={{ color: LF }}>
+        <button type="button" onClick={onManual} className={linkButton} style={{ color: LF }}>
           Enter insurance info manually
         </button>
+      </FlowItem>
+      <FlowItem>
+        <ContinueButton disabled={!(front && back)} onClick={onContinue} hint="Add both sides of your card to continue" />
       </FlowItem>
     </FlowScreen>
   );
