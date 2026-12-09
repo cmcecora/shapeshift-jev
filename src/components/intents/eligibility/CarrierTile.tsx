@@ -11,6 +11,38 @@ import { cn } from "@/lib/utils";
  * Shows the local official logo where NEXT_PUBLIC_CARRIER_LOGOS=1 and the file loads;
  * otherwise a colored monogram, or a generic icon for government programs (never an official mark).
  */
+/**
+ * The carrier's local official logo where NEXT_PUBLIC_CARRIER_LOGOS=1 and the file loads; otherwise a
+ * colored monogram, or a generic icon for government programs and the upload demo plan (`carrier` null).
+ * `className` sizes the logo box (default: 28px tall, full width).
+ */
+export function CarrierMark({ carrier, className }: { carrier: Carrier | null; className?: string }) {
+  const [broken, setBroken] = useState(false);
+  const logo = SHOW_LOGOS && carrier?.logo && !broken ? carrier.logo : null;
+
+  if (logo)
+    return (
+      <span className={cn("relative block h-7 w-full", className)}>
+        <Image src={logo} alt="" fill sizes="96px" className="object-contain" onError={() => setBroken(true)} />
+      </span>
+    );
+  if (carrier?.kind === "commercial")
+    return (
+      <span
+        className="flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] leading-none font-semibold text-white"
+        style={{ backgroundColor: carrier.color }}
+        aria-hidden
+      >
+        {carrier.name.charAt(0)}
+      </span>
+    );
+  return (
+    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground" aria-hidden>
+      <Landmark className="size-4" />
+    </span>
+  );
+}
+
 export function CarrierTile({
   carrier,
   selected,
@@ -22,9 +54,6 @@ export function CarrierTile({
   onSelect: () => void;
   disabled?: boolean;
 }) {
-  const [broken, setBroken] = useState(false);
-  const logo = SHOW_LOGOS && carrier.logo && !broken ? carrier.logo : null;
-
   return (
     <button
       type="button"
@@ -37,23 +66,7 @@ export function CarrierTile({
         selected ? "border-[#4a2d9c] bg-[#f3f0fb]" : "border-border bg-background hover:bg-secondary/60",
       )}
     >
-      {logo ? (
-        <span className="relative block h-7 w-full">
-          <Image src={logo} alt="" fill sizes="96px" className="object-contain" onError={() => setBroken(true)} />
-        </span>
-      ) : carrier.kind === "commercial" ? (
-        <span
-          className="flex size-7 items-center justify-center rounded-full text-[13px] leading-none font-semibold text-white"
-          style={{ backgroundColor: carrier.color }}
-          aria-hidden
-        >
-          {carrier.name.charAt(0)}
-        </span>
-      ) : (
-        <span className="flex size-7 items-center justify-center rounded-full bg-secondary text-muted-foreground" aria-hidden>
-          <Landmark className="size-4" />
-        </span>
-      )}
+      <CarrierMark carrier={carrier} />
       <span className="line-clamp-2 w-full text-center text-[11px] leading-[14px] font-medium text-ink-2">{carrier.name}</span>
     </button>
   );
