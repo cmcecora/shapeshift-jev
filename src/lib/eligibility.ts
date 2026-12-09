@@ -41,6 +41,11 @@ export const PREVENTIVE = new Set(["Lipid panel", "Hemoglobin A1c"]);
 /** The upload path can't read the card, so it checks a demo plan. */
 export const DEMO_UPLOAD_ID = "DEMOPLAN1";
 
+/** "•••• " plus the last 4 non-space characters, for showing a member ID without exposing it. */
+export function maskMemberId(id: string): string {
+  return `•••• ${id.replace(/\s+/g, "").slice(-4)}`;
+}
+
 /** FNV-1a, 32-bit, unsigned. */
 export function hashString(s: string): number {
   let h = 0x811c9dc5;

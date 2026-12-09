@@ -6,6 +6,7 @@ import {
   DEMO_UPLOAD_ID,
   type EligibilityResult,
   estimateTests,
+  maskMemberId,
 } from "@/lib/eligibility";
 import { medicarePrice } from "@/lib/prices";
 
@@ -148,5 +149,17 @@ describe("estimateTests", () => {
     expect(cbc.cheaper).toBe("insurance");
     expect(thyroid.youPay).toBe(52);
     expect(thyroid.cheaper).toBe("self_pay");
+  });
+});
+
+describe("maskMemberId", () => {
+  test("shows the last four non-space characters", () => {
+    expect(maskMemberId("W2847 19302")).toBe("•••• 9302");
+    expect(maskMemberId("  ab cd ef  ")).toBe("•••• cdef");
+  });
+
+  test("a short ID shows all of it", () => {
+    expect(maskMemberId("abc")).toBe("•••• abc");
+    expect(maskMemberId("")).toBe("•••• ");
   });
 });
