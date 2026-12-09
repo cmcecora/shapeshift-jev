@@ -10,7 +10,8 @@ export type EligibilityData = {
 };
 
 /** Letters then digits ("W2847 19302", "XYZ123456") or a long number. A 5-digit ZIP is not one. */
-const MEMBER_ID_RE = /\b([a-z]{1,3}\s?\d{3,}(?:\s\d{3,})*|\d{6,}(?:\s\d{3,})*)\b/i;
+// Letters must touch the first digits ("W2847 19302"), so "in 10016" or "cbc 10016" isn't an ID.
+const MEMBER_ID_RE = /\b([a-z]{1,3}\d{3,}(?:\s\d{3,})*|\d{6,}(?:\s\d{3,})*)\b/i;
 
 export function parseEligibility(text: string): EligibilityData {
   const lower = text.toLowerCase();

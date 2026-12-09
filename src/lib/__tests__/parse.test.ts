@@ -480,4 +480,8 @@ describe("eligibility", () => {
     expect(d.tests).toEqual(["Hemoglobin A1c"]);
   });
   test("a ZIP is not an ID", () => expect(parseEligibility("eligibility 10016").memberId).toBeNull());
+  test("a short word before a ZIP is not an ID", () => {
+    expect(parseEligibility("check eligibility in 10016").memberId).toBeNull();
+    expect(parseEligibility("am I covered for a cbc 10016").memberId).toBeNull();
+  });
 });

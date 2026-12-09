@@ -90,6 +90,7 @@ const EXAMPLES: [string, string][] = [
   ["insurance eligibilty", "eligibility"],
   ["am I covered for a lipid panel", "eligibility"],
   ["is my insurance active", "eligibility"],
+  ["is my aetna insurance active", "eligibility"],
   ["aetna member id W123456789", "insurance"],
   ["self pay $95", "payment"],
 ];
