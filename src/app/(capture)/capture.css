@@ -1,0 +1,50 @@
+@import "tailwindcss" source(none);
+
+/* The (capture) route group is exactly this directory tree -- unlike
+   screenings.css, whose components live outside its route group, this
+   island's own files are the only source that needs to feed utility
+   generation. */
+@source "./";
+
+@theme {
+  --color-capture-canvas: #0f1117;
+  --color-capture-card: #262a38;
+  --color-capture-ink: #f1f5f9;
+  --color-capture-ink-muted: #94a3b8;
+  --color-capture-accent: #6ee7b7;
+  --color-capture-warning: #fbbf24;
+  --color-capture-error: #f87171;
+  /* Second option color for the add-photo drawer: the camera tile uses
+     accent (mint), the gallery tile uses this sky tone so the two choices
+     read as two distinct colored targets. */
+  --color-capture-info: #7dd3fc;
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* Add-photo drawer entrance (used via animate-[...] arbitrary values;
+   motion-reduce:animate-none opts out). */
+@keyframes capture-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes capture-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Belt-and-suspenders: the canvas/ink/font apply directly to <body> so
+   nothing depends on a utility class reaching that element. */
+body {
+  background: var(--color-capture-canvas);
+  color: var(--color-capture-ink);
+  font-family: var(--font-sans);
+}
