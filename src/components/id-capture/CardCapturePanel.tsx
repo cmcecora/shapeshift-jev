@@ -967,7 +967,7 @@ function ReviewSubD({
 }) {
   const [ext, setExt] = React.useState(fields);
   const [addr, setAddr] = React.useState(() => ({
-    ...splitAddressLine(fields.address),
+    ...splitAddressLine(fields.address, fields.city, fields.zip),
     state: fields.state,
   }));
   const [confirming, setConfirming] = React.useState(false);
@@ -1051,24 +1051,26 @@ function ReviewSubD({
       </FlowItem>
 
       <FlowItem className="grid grid-cols-2 gap-3">
-        <Labeled
-          text="Insurance company"
-          htmlFor="capture-review-insco"
-          flagNote={flagId("insCompany", "capture-review-insco")}
-        >
-          <Input
-            id="capture-review-insco"
-            required
-            autoComplete="off"
-            className={flagClass("insCompany")}
-            aria-describedby={flagId("insCompany", "capture-review-insco")}
-            value={ext.insCompany}
-            onChange={(e) => {
-              mark("insCompany");
-              setExt((p) => ({ ...p, insCompany: e.target.value }));
-            }}
-          />
-        </Labeled>
+        <div className="col-span-2">
+          <Labeled
+            text="Insurance company"
+            htmlFor="capture-review-insco"
+            flagNote={flagId("insCompany", "capture-review-insco")}
+          >
+            <Input
+              id="capture-review-insco"
+              required
+              autoComplete="off"
+              className={flagClass("insCompany")}
+              aria-describedby={flagId("insCompany", "capture-review-insco")}
+              value={ext.insCompany}
+              onChange={(e) => {
+                mark("insCompany");
+                setExt((p) => ({ ...p, insCompany: e.target.value }));
+              }}
+            />
+          </Labeled>
+        </div>
         <Labeled
           text="Member ID"
           htmlFor="capture-review-mid"
@@ -1085,6 +1087,25 @@ function ReviewSubD({
             onChange={(e) => {
               mark("insMemberId");
               setExt((p) => ({ ...p, insMemberId: e.target.value }));
+            }}
+          />
+        </Labeled>
+        <Labeled
+          text="Group number"
+          htmlFor="capture-review-grp"
+          optional
+          flagNote={flagId("insGroupNumber", "capture-review-grp")}
+        >
+          <Input
+            id="capture-review-grp"
+            autoComplete="off"
+            spellCheck={false}
+            className={cn("font-mono", flagClass("insGroupNumber"))}
+            aria-describedby={flagId("insGroupNumber", "capture-review-grp")}
+            value={ext.insGroupNumber}
+            onChange={(e) => {
+              mark("insGroupNumber");
+              setExt((p) => ({ ...p, insGroupNumber: e.target.value }));
             }}
           />
         </Labeled>
@@ -1192,15 +1213,7 @@ function ReviewSubD({
             }}
           />
         </Labeled>
-        <div className="grid grid-cols-2 gap-3">
-          <Labeled text="Apt / unit" htmlFor="capture-review-apt" optional>
-            <Input
-              id="capture-review-apt"
-              autoComplete="off"
-              value={addr.apt}
-              onChange={(e) => setAddr((p) => ({ ...p, apt: e.target.value }))}
-            />
-          </Labeled>
+        <div className="grid grid-cols-[2fr_1fr_1fr] gap-3">
           <Labeled text="City" htmlFor="capture-review-city">
             <Input
               id="capture-review-city"
@@ -1210,8 +1223,6 @@ function ReviewSubD({
               onChange={(e) => setAddr((p) => ({ ...p, city: e.target.value }))}
             />
           </Labeled>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
           <Labeled
             text="State"
             htmlFor="capture-review-state"
@@ -1248,6 +1259,14 @@ function ReviewSubD({
             />
           </Labeled>
         </div>
+        <Labeled text="Apt / unit" htmlFor="capture-review-apt" optional>
+          <Input
+            id="capture-review-apt"
+            autoComplete="off"
+            value={addr.apt}
+            onChange={(e) => setAddr((p) => ({ ...p, apt: e.target.value }))}
+          />
+        </Labeled>
       </FlowItem>
 
       {confirmError ? (

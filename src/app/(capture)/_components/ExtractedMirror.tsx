@@ -33,9 +33,13 @@ const FIELD_ORDER: ReadonlyArray<{ name: FieldName; label: string }> = [
   { name: "lastName", label: "Last name" },
   { name: "sex", label: "Sex" },
   { name: "dob", label: "Date of birth" },
-  { name: "address", label: "Address" },
+  { name: "address", label: "Street address" },
+  { name: "city", label: "City" },
+  { name: "state", label: "State" },
+  { name: "zip", label: "ZIP" },
   { name: "insCompany", label: "Insurance company" },
   { name: "insMemberId", label: "Member ID" },
+  { name: "insGroupNumber", label: "Group number" },
 ];
 
 const SEX_LABEL: Readonly<Record<string, string>> = { M: "Male", F: "Female" };
