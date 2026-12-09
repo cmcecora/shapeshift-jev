@@ -1,4 +1,10 @@
-import { AlertTriangle, CheckCircle2, Clock, Monitor } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Clock,
+  Monitor,
+  type LucideIcon,
+} from "lucide-react";
 
 /**
  * The four terminal-state compositions for `/capture/[token]`
@@ -12,21 +18,54 @@ import { AlertTriangle, CheckCircle2, Clock, Monitor } from "lucide-react";
  * is actually wrong.
  */
 
-export function ExpiredPanel() {
+// Each tone is a soft tint of its hue with the icon at text contrast.
+const TONES = {
+  brand: "bg-lf/8 text-lf",
+  positive: "bg-positive/10 text-positive-text",
+  caution: "bg-caution/10 text-caution-text",
+  neutral: "bg-secondary text-ink-2",
+  destructive: "bg-destructive/10 text-destructive",
+} as const;
+
+/**
+ * The shared layout of every message screen: a tinted icon, a title and one
+ * short paragraph, centered a little above the middle of the page. Server
+ * safe (no client code), so the terminal pages ship no component JS.
+ */
+export function StatePanel({
+  icon: Icon,
+  tone,
+  title,
+  children,
+}: {
+  icon: LucideIcon;
+  tone: keyof typeof TONES;
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-col items-center text-center">
-      <Clock
-        aria-hidden="true"
-        className="mb-4 h-10 w-10 text-capture-warning"
-      />
-      <h1 className="mb-2 text-xl font-semibold text-capture-ink">
-        This code expired
+    <div className="my-auto flex flex-col items-center pb-[8dvh] text-center">
+      <span
+        className={`mb-5 grid size-14 place-items-center rounded-full ${TONES[tone]}`}
+      >
+        <Icon aria-hidden="true" className="size-6" />
+      </span>
+      <h1 className="text-[22px] leading-7 font-[550] tracking-[-0.01em] text-balance">
+        {title}
       </h1>
-      <p className="text-base text-capture-ink-muted">
-        Codes work for 15 minutes. On your computer, tap &quot;Get a new
-        code&quot; and scan the new one.
+      <p className="mt-2 max-w-[34ch] text-[15px] leading-[22px] text-pretty text-muted-foreground">
+        {children}
       </p>
     </div>
+  );
+}
+
+export function ExpiredPanel() {
+  return (
+    <StatePanel icon={Clock} tone="caution" title="This code expired">
+      Codes work for 15 minutes. On your computer, tap &quot;Get a new
+      code&quot; and scan the new one.
+    </StatePanel>
   );
 }
 
@@ -45,71 +84,47 @@ export function ExpiredPanel() {
  */
 export function CompletedPanel() {
   return (
-    <div className="flex flex-col items-center text-center">
-      <CheckCircle2
-        aria-hidden="true"
-        className="mb-4 h-10 w-10 text-capture-accent"
-      />
-      <h1 className="mb-2 text-xl font-semibold text-capture-ink">
-        All set — you&apos;re done on this phone
-      </h1>
-      <p className="text-base text-capture-ink-muted">
-        Your details were confirmed on your computer. You can close this page.
-      </p>
-    </div>
+    <StatePanel
+      icon={Check}
+      tone="positive"
+      title="All set — you're done on this phone"
+    >
+      Your details were confirmed on your computer. You can close this page.
+    </StatePanel>
   );
 }
 
 export function CancelledPanel() {
   return (
-    <div className="flex flex-col items-center text-center">
-      <Monitor
-        aria-hidden="true"
-        className="mb-4 h-10 w-10 text-capture-ink-muted"
-      />
-      <h1 className="mb-2 text-xl font-semibold text-capture-ink">
-        This session was cancelled
-      </h1>
-      <p className="text-base text-capture-ink-muted">
-        You chose to enter your information manually on your computer. Finish up
-        there — there&apos;s nothing left to do on your phone.
-      </p>
-    </div>
+    <StatePanel
+      icon={Monitor}
+      tone="neutral"
+      title="This session was cancelled"
+    >
+      You chose to enter your information manually on your computer. Finish up
+      there — there&apos;s nothing left to do on your phone.
+    </StatePanel>
   );
 }
 
 export function ConsumedPanel() {
   return (
-    <div className="flex flex-col items-center text-center">
-      <CheckCircle2
-        aria-hidden="true"
-        className="mb-4 h-10 w-10 text-capture-ink-muted"
-      />
-      <h1 className="mb-2 text-xl font-semibold text-capture-ink">
-        This code was already used
-      </h1>
-      <p className="text-base text-capture-ink-muted">
-        Each code works once. If you still need to upload, get a new code on
-        your computer and scan it.
-      </p>
-    </div>
+    <StatePanel icon={Check} tone="neutral" title="This code was already used">
+      Each code works once. If you still need to upload, get a new code on
+      your computer and scan it.
+    </StatePanel>
   );
 }
 
 export function InvalidPanel() {
   return (
-    <div className="flex flex-col items-center text-center">
-      <AlertTriangle
-        aria-hidden="true"
-        className="mb-4 h-10 w-10 text-capture-error"
-      />
-      <h1 className="mb-2 text-xl font-semibold text-capture-ink">
-        This link isn&apos;t valid
-      </h1>
-      <p className="text-base text-capture-ink-muted">
-        Check that you scanned the code on your computer screen. If it keeps
-        failing, get a new code there and try again.
-      </p>
-    </div>
+    <StatePanel
+      icon={AlertTriangle}
+      tone="destructive"
+      title="This link isn't valid"
+    >
+      Check that you scanned the code on your computer screen. If it keeps
+      failing, get a new code there and try again.
+    </StatePanel>
   );
 }

@@ -1,3 +1,6 @@
+import { CircleAlert } from "lucide-react";
+
+import { FlowItem } from "@/components/intents/shared";
 import type {
   ExtractionJobStatusPayload,
   FieldName,
@@ -26,12 +29,12 @@ import type {
  */
 
 const FIELD_ORDER: ReadonlyArray<{ name: FieldName; label: string }> = [
-  { name: "firstName", label: "First Name" },
-  { name: "lastName", label: "Last Name" },
+  { name: "firstName", label: "First name" },
+  { name: "lastName", label: "Last name" },
   { name: "sex", label: "Sex" },
-  { name: "dob", label: "Date of Birth" },
+  { name: "dob", label: "Date of birth" },
   { name: "address", label: "Address" },
-  { name: "insCompany", label: "Insurance Company" },
+  { name: "insCompany", label: "Insurance company" },
   { name: "insMemberId", label: "Member ID" },
 ];
 
@@ -60,38 +63,50 @@ export function ExtractedMirror({ job }: { job: ExtractionJobStatusPayload }) {
 
   const flagged = new Set<FieldName>(job.flaggedFields ?? []);
 
+  // Rendered inside the upload surface's FlowScreen, so the heading and the
+  // list fade up one after the other when the mirror arrives.
   return (
-    <section className="mt-6 w-full text-left">
-      <h2 className="mb-1 text-base font-semibold text-capture-ink">
-        Your details are ready
-      </h2>
-      <p className="mb-4 text-sm text-capture-ink-muted">
-        Review and confirm these on your computer — this phone is just showing
-        you what we read.
-      </p>
-      <dl className="rounded-[10px] bg-capture-card p-4">
-        {FIELD_ORDER.map(({ name, label }) => {
-          const value = displayValue(name, fields[name]);
-          return (
-            <div
-              key={name}
-              className="border-b border-white/5 py-2 last:border-0"
-            >
-              <dt className="text-sm text-capture-ink-muted">{label}</dt>
-              <dd className="break-words text-base text-capture-ink">
-                {value ?? <span className="italic">{NOT_FOUND}</span>}
-              </dd>
-              {flagged.has(name) ? (
-                // Passive marker only. Every correction happens on the computer,
-                // and saying so reinforces where control lives.
-                <p className="mt-1 text-sm text-capture-warning">
-                  Check this on your computer
-                </p>
-              ) : null}
-            </div>
-          );
-        })}
-      </dl>
+    <section className="w-full">
+      <FlowItem>
+        <h2 className="text-[17px] leading-6 font-[550]">
+          Your details are ready
+        </h2>
+        <p className="mt-1 text-[14px] leading-5 text-pretty text-muted-foreground">
+          Review and confirm these on your computer — this phone is just showing
+          you what we read.
+        </p>
+      </FlowItem>
+      <FlowItem>
+        <dl className="mt-4 rounded-xl border border-border bg-card px-4 shadow-rest">
+          {FIELD_ORDER.map(({ name, label }) => {
+            const value = displayValue(name, fields[name]);
+            return (
+              <div
+                key={name}
+                className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-3 border-t border-border py-3 first:border-t-0"
+              >
+                <dt className="text-[13px] leading-5 text-muted-foreground">
+                  {label}
+                </dt>
+                <dd className="text-[15px] leading-5 break-words">
+                  {value ?? (
+                    <span className="text-muted-foreground">{NOT_FOUND}</span>
+                  )}
+                </dd>
+                {flagged.has(name) ? (
+                  // Passive marker only. Every correction happens on the
+                  // computer, and saying so reinforces where control lives.
+                  // A second <dd> for the same term, across both columns.
+                  <dd className="col-span-2 mt-2 flex items-center gap-1.5 text-[13px] leading-[18px] text-caution-text">
+                    <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+                    Check this on your computer
+                  </dd>
+                ) : null}
+              </div>
+            );
+          })}
+        </dl>
+      </FlowItem>
     </section>
   );
 }

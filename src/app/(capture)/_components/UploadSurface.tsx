@@ -1,14 +1,20 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   Camera,
-  CheckCircle2,
+  Check,
+  CreditCard,
   FileText,
+  IdCard,
   Images,
-  ShieldCheck,
+  Plus,
+  X,
+  type LucideIcon,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   BlobClientTokenExpiredError,
   BlobContentTypeNotAllowedError,
@@ -18,6 +24,8 @@ import {
 import { put } from "@vercel/blob/client";
 
 import { ExtractedMirror } from "@/app/(capture)/_components/ExtractedMirror";
+import { AutoHeight, FlowItem, FlowScreen } from "@/components/intents/shared";
+import { easeOut, flow, spring, tween } from "@/lib/motion";
 import {
   CancelledPanel,
   CompletedPanel,
@@ -86,15 +94,32 @@ const CARD_HEADERS: Record<DocumentSlot, string> = {
   doctor_script: "Dr. Script — Optional",
 };
 
-// Display split of CARD_HEADERS: the document name is the card's big word,
-// the side rides above it as a small uppercase tag. CARD_HEADERS stays the
-// accessible-name string so labels and tests keep one canonical form.
+// Display split of CARD_HEADERS: the document name is the row's title, the
+// side sits under it. CARD_HEADERS stays the accessible-name string so
+// labels and tests keep one canonical form.
 const CARD_TITLES: Record<DocumentSlot, { title: string; side: string }> = {
-  dl_front: { title: "Driver's License", side: "Front" },
-  insurance_front: { title: "Insurance Card", side: "Front" },
-  insurance_back: { title: "Insurance Card", side: "Back" },
-  doctor_script: { title: "Doctor's Script", side: "Optional" },
+  dl_front: { title: "Driver's license", side: "Front" },
+  insurance_front: { title: "Insurance card", side: "Front" },
+  insurance_back: { title: "Insurance card", side: "Back" },
+  doctor_script: { title: "Doctor's script", side: "Optional" },
 };
+
+const SLOT_ICONS: Record<DocumentSlot, LucideIcon> = {
+  dl_front: IdCard,
+  insurance_front: CreditCard,
+  insurance_back: CreditCard,
+  doctor_script: FileText,
+};
+
+// Server render has no document to portal into; the drawer only ever opens
+// after hydration anyway.
+const noopSubscribe = () => () => {};
+const useIsClient = () =>
+  React.useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
 
 // D-07 / N-07: the four distinct error strings, imported (never duplicated)
 // from the one shared constants module so copy and constant change together.
@@ -106,13 +131,6 @@ const ERROR_MESSAGES: Record<ClientUploadErrorCode, string> = {
 };
 
 const POLL_INTERVAL_MS = 2500;
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024 * 1024) {
-    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function SlotCard({
   docType,
@@ -131,19 +149,38 @@ function SlotCard({
   onCloseDrawer: () => void;
   onFile: (docType: DocumentSlot, file: File) => void;
 }) {
+  const reduce = useReducedMotion();
+  const isClient = useIsClient();
+  const titleId = React.useId();
   const cameraInputRef = React.useRef<HTMLInputElement>(null);
   const libraryInputRef = React.useRef<HTMLInputElement>(null);
   const cameraTileRef = React.useRef<HTMLButtonElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
   const header = CARD_HEADERS[docType];
   const { title, side } = CARD_TITLES[docType];
+  const SlotIcon = SLOT_ICONS[docType];
 
-  // Drawer a11y: focus lands on the first option on open, Escape dismisses;
-  // the backdrop handles pointer dismissal.
+  // Drawer a11y: focus lands on the first option on open. Keyed on
+  // drawerOpen alone, so a poll re-render while the drawer is open never
+  // moves focus.
+  React.useEffect(() => {
+    if (drawerOpen) cameraTileRef.current?.focus({ preventScroll: true });
+  }, [drawerOpen]);
+
+  // Dismissal (close button, backdrop, Escape) hands focus back to the card.
+  // A picker choice does not: moving focus in the same tap that called
+  // input.click() can stop the picker opening on iOS Safari.
+  const dismissDrawer = () => {
+    onCloseDrawer();
+    triggerRef.current?.focus({ preventScroll: true });
+  };
+
   React.useEffect(() => {
     if (!drawerOpen) return;
-    cameraTileRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCloseDrawer();
+      if (event.key !== "Escape") return;
+      onCloseDrawer();
+      triggerRef.current?.focus({ preventScroll: true });
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -162,236 +199,259 @@ function SlotCard({
 
   const isSuccess = phase.kind === "success";
   const isError = phase.kind === "error";
-  const hasPhotoBackground =
-    isSuccess && !phase.isHeic && phase.objectUrl !== null;
 
-  // N-03: idle and uploading share the dashed ink/40 border (never /20 —
-  // the 3:1 non-text contrast trap documented in 17-UI-SPEC Color). An open
-  // drawer colors its card solid accent so the active card is unmistakable.
-  const borderClass =
-    drawerOpen || isSuccess
-      ? "border-capture-accent"
-      : isError
-        ? "border-capture-error"
-        : "border-dashed border-capture-ink/40";
+  // An open drawer marks its card in purple so the active card is
+  // unmistakable behind the scrim; an error tints the border.
+  const borderClass = drawerOpen
+    ? "border-lf ring-1 ring-lf"
+    : isError
+      ? "border-destructive/40"
+      : "border-border";
 
   return (
     <div
       role="group"
       aria-label={header}
-      className={`relative flex max-h-60 min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border-2 bg-capture-card p-[clamp(0.5rem,1.5dvh,1rem)] transition-colors duration-150 ease-out motion-reduce:transition-none focus-within:border-capture-accent ${borderClass}`}
+      className={`bg-card shadow-rest has-[>button:focus-visible]:outline-ring relative rounded-xl border transition-[border-color,box-shadow,scale] duration-[120ms] ease-out has-[>button:active]:scale-[0.97] has-[>button:focus-visible]:outline-2 has-[>button:focus-visible]:outline-offset-2 motion-reduce:transition-none motion-reduce:has-[>button:active]:scale-100 ${borderClass}`}
     >
-      {/* Success turns the photo itself into the card's background. The
-          object URL is the full-resolution capture, so object-cover only
-          ever downscales (never upscales/blurs); reduced opacity over the
-          dark card keeps the overlaid words readable. HEIC gets no preview
-          (N-06) — the FileText mark below carries "received" instead. */}
-      {hasPhotoBackground ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={phase.objectUrl ?? undefined}
-          alt=""
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
-        />
-      ) : null}
-      {drawerOpen ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-capture-accent/10"
-        />
-      ) : null}
-
-      {/* Flex-distributed interior: the three cards are equal flex-1
-          children of the stack, so each card's height is (remaining
-          viewport)/3, computed by the browser — no viewport-math constants,
-          and height never depends on content, so a card changing phase
-          cannot move the cards below it. Inner type/icons are dvh clamps
-          that compress fluidly with the share. */}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        {/* N-04 (revised): ONE tap target — the whole card. Tapping colors
-            the card and opens the bottom drawer with the camera/gallery
-            choice; while uploading the card is inert. Success and error
-            keep the Retake accessible name. */}
-        {phase.kind !== "uploading" ? (
-          <button
-            type="button"
-            aria-label={
-              phase.kind === "idle"
-                ? `Add a photo — ${header}`
+      {/* N-04 (revised): ONE tap target — the whole card. Tapping marks the
+          card and opens the bottom drawer with the camera/gallery choice;
+          while uploading the card is inert. */}
+      {phase.kind !== "uploading" ? (
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label={
+            phase.kind === "idle"
+              ? `Add a photo — ${header}`
+              : isError
+                ? `Try again — ${header}`
                 : `Retake — ${header}`
-            }
-            className="absolute inset-0 z-10 h-full w-full rounded-[6px] outline-none hover:bg-capture-ink/5"
-            onClick={onOpenDrawer}
-          />
-        ) : null}
+          }
+          className="absolute inset-0 z-10 rounded-[inherit] outline-none"
+          onClick={onOpenDrawer}
+        />
+      ) : null}
 
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[clamp(0.125rem,0.6dvh,0.375rem)] text-center">
-          {phase.kind === "success" ? (
-            phase.isHeic ? (
-              <FileText
-                aria-hidden="true"
-                className="h-[clamp(1.25rem,3dvh,1.5rem)] w-[clamp(1.25rem,3dvh,1.5rem)] text-capture-ink-muted"
-              />
-            ) : (
-              <CheckCircle2
-                aria-hidden="true"
-                className="h-[clamp(1.25rem,3dvh,1.5rem)] w-[clamp(1.25rem,3dvh,1.5rem)] text-capture-accent drop-shadow-sm"
-              />
-            )
-          ) : null}
-          {isError ? (
-            <AlertTriangle
-              aria-hidden="true"
-              className="h-[clamp(1.25rem,3dvh,1.5rem)] w-[clamp(1.25rem,3dvh,1.5rem)] text-capture-error"
-            />
-          ) : null}
-
-          {/* The big words: document name dominant, side as an uppercase
-              tag above it, both over the photo when one is set. */}
-          <span className="text-[clamp(0.625rem,1.6dvh,0.75rem)] font-semibold uppercase tracking-[0.18em] text-capture-ink-muted drop-shadow-sm">
-            {side}
-          </span>
-          <span
-            className={`${
-              phase.kind === "idle" || isSuccess
-                ? "text-[clamp(1.25rem,3.4dvh,1.625rem)]"
-                : "text-[clamp(1rem,2.4dvh,1.125rem)]"
-            } font-bold leading-tight text-capture-ink drop-shadow-sm`}
-          >
-            {title}
-          </span>
-
-          {phase.kind === "idle" ? (
-            <span className="text-[clamp(0.75rem,1.9dvh,0.875rem)] text-capture-ink-muted">
-              Tap to add a photo
-            </span>
-          ) : null}
-
-          {phase.kind === "uploading" ? (
-            <div className="w-full max-w-56">
-              {/* N-05: determinate bar only — no spinner. Amber = expected. */}
-              <p className="text-[clamp(0.75rem,1.9dvh,0.875rem)] text-capture-ink-muted">
-                Uploading...{" "}
-                <span className="font-semibold text-capture-warning">
-                  {phase.progress}%
-                </span>
-              </p>
-              <div
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={phase.progress}
-                className="mt-2 h-1 w-full rounded-full bg-capture-ink/10"
-              >
-                <div
-                  className="h-1 rounded-full bg-capture-warning transition-[width] duration-150 ease-out motion-reduce:transition-none"
-                  style={{ width: `${phase.progress}%` }}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {phase.kind === "success" ? (
-            <>
-              {/* line-clamp-1 bounds the one variable-height element (an
-                  unclamped iOS filename can wrap 4+ lines); the matcher
-                  contract is the <p>'s full textContent, which CSS clamping
-                  never truncates. */}
-              <p className="line-clamp-1 max-w-full break-all px-2 text-[clamp(0.7rem,1.8dvh,0.8125rem)] drop-shadow-sm">
-                <span className="text-capture-ink">{phase.fileName}</span>
-                {" — "}
-                <span className="text-capture-ink-muted">
-                  {formatBytes(phase.size)}
-                </span>
-              </p>
-              <span className="text-[clamp(0.7rem,1.8dvh,0.8125rem)] font-semibold text-capture-ink-muted drop-shadow-sm">
-                Tap to retake
-              </span>
-            </>
-          ) : null}
-
-          {isError ? (
-            <>
-              <p
-                role="alert"
-                className="line-clamp-2 px-2 text-[clamp(0.75rem,1.9dvh,0.875rem)] leading-snug text-capture-error"
-              >
-                {ERROR_MESSAGES[phase.code]}
-                {phase.detail ? ` (${phase.detail})` : null}
-              </p>
-              <span className="text-[clamp(0.7rem,1.8dvh,0.8125rem)] font-semibold text-capture-ink-muted">
-                Tap to try again
-              </span>
-            </>
-          ) : null}
-        </div>
-      </div>
-
-      {drawerOpen ? (
-        <>
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 z-40 animate-[capture-fade-in_150ms_ease-out] bg-black/60 motion-reduce:animate-none"
-            onClick={onCloseDrawer}
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Add a photo — ${header}`}
-            className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md animate-[capture-sheet-in_200ms_ease-out] rounded-t-2xl border-t border-capture-ink/10 bg-capture-card px-4 pt-3 motion-reduce:animate-none"
-            style={{
-              paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom))",
-            }}
-          >
+      <AutoHeight transition={spring.morphHalf}>
+        {/* Fixed-height row: a phase change swaps the tile and the trailing
+            action in place and never moves the cards below. Only the error
+            line under it changes the card's height, on the half-speed
+            spring. */}
+        <div className="flex items-center gap-3 p-3">
+          <div className="relative shrink-0">
             <div
-              aria-hidden="true"
-              className="mx-auto mb-3 h-1 w-10 rounded-full bg-capture-ink/25"
-            />
-            <p className="text-center text-base font-semibold text-capture-ink">
-              {header}
-            </p>
-            <p className="mt-0.5 mb-4 text-center text-xs text-capture-ink-muted">
-              JPG, PNG, or HEIC
-            </p>
-            {/* Exactly two options, split 50/50 with a wide gutter — far
-                enough apart that a thumb cannot land on the wrong one. Each
-                tile is its own color (accent camera, info gallery). */}
-            <div className="grid grid-cols-2 gap-4">
-              <button
-                ref={cameraTileRef}
-                type="button"
-                onClick={pickCamera}
-                className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl bg-capture-accent/10 py-5 outline-2 outline-offset-2 outline-transparent focus-visible:outline-capture-accent hover:bg-capture-accent/20"
-              >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-capture-accent/20">
-                  <Camera
-                    aria-hidden="true"
-                    className="h-7 w-7 text-capture-accent"
+              className={`grid h-10 w-16 place-items-center overflow-hidden rounded-sm ${
+                isError
+                  ? "bg-destructive/8 text-destructive"
+                  : isSuccess
+                    ? "bg-secondary text-ink-2"
+                    : "border-line-strong bg-secondary text-muted-foreground border border-dashed"
+              }`}
+            >
+              {/* Success shows the photo itself (a local object URL, the
+                  full-resolution capture, so object-cover only downscales).
+                  HEIC gets no preview (N-06) — the FileText mark carries
+                  "received" instead. */}
+              {phase.kind === "success" ? (
+                !phase.isHeic && phase.objectUrl !== null ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={phase.objectUrl}
+                    src={phase.objectUrl}
+                    alt=""
+                    className="animate-fade-in size-full object-cover"
                   />
-                </span>
-                <span className="text-sm font-semibold text-capture-ink">
-                  Camera
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={pickLibrary}
-                className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl bg-capture-info/10 py-5 outline-2 outline-offset-2 outline-transparent focus-visible:outline-capture-info hover:bg-capture-info/20"
+                ) : (
+                  <FileText aria-hidden="true" className="size-5" />
+                )
+              ) : isError ? (
+                <AlertTriangle aria-hidden="true" className="size-5" />
+              ) : (
+                <SlotIcon aria-hidden="true" className="size-5" />
+              )}
+            </div>
+            {isSuccess ? (
+              <motion.span
+                aria-hidden="true"
+                initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={reduce ? tween.fade : spring.snappy}
+                className="bg-positive ring-card absolute -top-1.5 -right-1.5 grid size-[18px] place-items-center rounded-full text-white ring-2"
               >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-capture-info/20">
-                  <Images
-                    aria-hidden="true"
-                    className="h-7 w-7 text-capture-info"
+                <Check className="size-3" strokeWidth={3} />
+              </motion.span>
+            ) : null}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] leading-5 font-[550]">{title}</p>
+            <div className="text-muted-foreground flex h-[18px] items-center gap-2 text-[13px] leading-[18px]">
+              <span className="shrink-0">
+                {side}
+                {isSuccess ? " · Added" : null}
+              </span>
+              {phase.kind === "uploading" ? (
+                // N-05: determinate bar only — no spinner.
+                <div
+                  role="progressbar"
+                  aria-label={`Uploading — ${header}`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={phase.progress}
+                  className="bg-secondary h-1 min-w-0 flex-1 overflow-hidden rounded-full"
+                >
+                  <div
+                    className="bg-lf h-full rounded-full transition-[width] duration-150 ease-out motion-reduce:transition-none"
+                    style={{ width: `${phase.progress}%` }}
                   />
-                </span>
-                <span className="text-sm font-semibold text-capture-ink">
-                  Gallery
-                </span>
-              </button>
+                </div>
+              ) : null}
             </div>
           </div>
-        </>
-      ) : null}
+
+          {/* The trailing slot names the card's one action (the whole card
+              is the button); while uploading it shows the percentage. */}
+          {phase.kind === "uploading" ? (
+            <span className="text-ink-2 w-10 shrink-0 text-right text-[13px] leading-[18px] font-medium tabular-nums">
+              {phase.progress}%
+            </span>
+          ) : (
+            <span
+              aria-hidden="true"
+              className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[13px] font-medium ${
+                isSuccess ? "bg-secondary text-ink-2" : "bg-lf/8 text-lf"
+              }`}
+            >
+              {phase.kind === "idle" ? (
+                <>
+                  <Plus className="-ml-0.5 size-3.5" />
+                  Add
+                </>
+              ) : isError ? (
+                "Try again"
+              ) : (
+                "Retake"
+              )}
+            </span>
+          )}
+        </div>
+
+        <AnimatePresence initial={false}>
+          {phase.kind === "error" ? (
+            <motion.p
+              key="error"
+              role="alert"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={
+                reduce
+                  ? tween.fade
+                  : { duration: flow.in, delay: flow.beat, ease: easeOut }
+              }
+              className="text-destructive px-3 pb-3 text-[13px] leading-[18px] text-pretty"
+            >
+              {ERROR_MESSAGES[phase.code]}
+              {phase.detail ? (
+                <span className="text-muted-foreground"> ({phase.detail})</span>
+              ) : null}
+            </motion.p>
+          ) : null}
+        </AnimatePresence>
+      </AutoHeight>
+
+      {/* Portalled to <body> so no transformed ancestor (the press scale,
+          a fade-through) can capture its fixed positioning. */}
+      {isClient
+        ? createPortal(
+            <AnimatePresence>
+              {drawerOpen ? (
+                <motion.div
+                  key="scrim"
+                  aria-hidden="true"
+                  className="fixed inset-0 z-40 bg-black/40"
+                  onClick={dismissDrawer}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2, ease: easeOut }}
+                />
+              ) : null}
+              {drawerOpen ? (
+                <motion.div
+                  key="sheet"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby={titleId}
+                  className="bg-card shadow-float fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md rounded-t-2xl px-5 pt-5"
+                  style={{
+                    paddingBottom:
+                      "max(1.25rem, calc(0.75rem + env(safe-area-inset-bottom)))",
+                  }}
+                  initial={reduce ? { opacity: 0 } : { y: "100%" }}
+                  animate={reduce ? { opacity: 1 } : { y: 0 }}
+                  exit={
+                    reduce
+                      ? { opacity: 0, transition: tween.fade }
+                      : {
+                          y: "100%",
+                          transition: { duration: 0.22, ease: easeOut },
+                        }
+                  }
+                  transition={reduce ? tween.fade : spring.morph}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h2
+                        id={titleId}
+                        className="text-[17px] leading-6 font-[550]"
+                      >
+                        {title}
+                      </h2>
+                      <p className="text-muted-foreground text-[13px] leading-[18px]">
+                        {side} · JPG, PNG, or HEIC
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Close"
+                      onClick={dismissDrawer}
+                      className="group -mt-2.5 -mr-2.5 grid size-11 shrink-0 place-items-center rounded-full outline-none"
+                    >
+                      <span className="bg-secondary text-ink-2 group-focus-visible:outline-ring grid size-8 place-items-center rounded-full transition-[scale] duration-[120ms] ease-out group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-active:scale-[0.97] motion-reduce:group-active:scale-100">
+                        <X aria-hidden="true" className="size-4" />
+                      </span>
+                    </button>
+                  </div>
+                  {/* Exactly two options, stacked full-width pills: the
+                        camera first and in purple (the usual choice on a
+                        phone), the library under it. */}
+                  <div className="mt-5 flex flex-col gap-2.5">
+                    <button
+                      ref={cameraTileRef}
+                      type="button"
+                      onClick={pickCamera}
+                      className="bg-lf outline-ring flex h-12 items-center justify-center gap-2 rounded-full text-[16px] font-medium text-white transition-[scale] duration-[120ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.97] motion-reduce:active:scale-100"
+                    >
+                      <Camera aria-hidden="true" className="size-5" />
+                      Take a photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={pickLibrary}
+                      className="bg-secondary text-foreground outline-ring flex h-12 items-center justify-center gap-2 rounded-full text-[16px] font-medium transition-[scale] duration-[120ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.97] motion-reduce:active:scale-100"
+                    >
+                      <Images aria-hidden="true" className="size-5" />
+                      Choose from library
+                    </button>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>,
+            document.body,
+          )
+        : null}
 
       {/* N-04: TWO static hidden inputs per card — one camera-first, one
           plain — never mutating `capture` before .click() (unreliable across
@@ -423,8 +483,44 @@ function SlotCard({
   );
 }
 
+type NoteKind = "reading" | "done" | "failed";
+
+const NOTE_TEXT: Record<NoteKind, string> = {
+  failed: "We couldn't read your documents — continue on your computer.",
+  reading: "Reading your documents...",
+  done: "You're done on this phone — go back to your computer to continue.",
+};
+
+/** The one line under the cards once all three are in. */
+function StatusNote({ kind }: { kind: NoteKind }) {
+  return (
+    <p className="border-border bg-card text-ink-2 shadow-rest flex items-start gap-3 rounded-xl border px-4 py-3.5 text-[14px] leading-5">
+      {kind === "reading" ? (
+        // The step being worked on spins, as on the desktop's checking
+        // screen; reduced motion leaves it a still ring.
+        <span
+          aria-hidden="true"
+          className="border-border border-t-lf mt-0.5 size-4 shrink-0 rounded-full border-2 motion-safe:animate-spin"
+        />
+      ) : kind === "done" ? (
+        <span
+          aria-hidden="true"
+          className="bg-positive grid size-5 shrink-0 place-items-center rounded-full text-white"
+        >
+          <Check className="size-3" strokeWidth={3} />
+        </span>
+      ) : (
+        <AlertTriangle
+          aria-hidden="true"
+          className="text-muted-foreground size-5 shrink-0"
+        />
+      )}
+      <span>{NOTE_TEXT[kind]}</span>
+    </p>
+  );
+}
+
 export function UploadSurface({
-  sessionId: _sessionId,
   uploadToken,
   initialDocs,
 }: {
@@ -814,7 +910,14 @@ export function UploadSurface({
   if (cancelled) {
     // N-10: the poll detected a cancelled session — the whole page swaps to
     // the INHERITED terminal composition (never re-rendered by this surface).
-    return <CancelledPanel />;
+    // It fades in on its own; the upload screen leaves in this same render.
+    return (
+      <FlowScreen className="my-auto">
+        <FlowItem>
+          <CancelledPanel />
+        </FlowItem>
+      </FlowScreen>
+    );
   }
 
   if (confirmed) {
@@ -822,7 +925,13 @@ export function UploadSurface({
     // A whole-page swap (the CancelledPanel precedent) removes it from the DOM
     // rather than hiding it with CSS — which is the difference between the data
     // being gone and merely being invisible.
-    return <CompletedPanel />;
+    return (
+      <FlowScreen className="my-auto">
+        <FlowItem>
+          <CompletedPanel />
+        </FlowItem>
+      </FlowScreen>
+    );
   }
 
   // The count and completion gate are scoped to the 3 required slots — the
@@ -831,47 +940,63 @@ export function UploadSurface({
   const count = DOCUMENT_SLOTS.filter((slot) => received.has(slot)).length;
   const allReceived = count >= DOCUMENT_SLOTS.length;
 
+  // REVW-06. The mirror is gated on the JOB reaching "complete" with fields
+  // present — deliberately NOT on the session reaching "review". The
+  // desktop's narrative advances on "review" regardless of job state, so
+  // copying that rule here would paint an empty mirror during a retry.
+  const note: NoteKind | "mirror" | null =
+    extractionJob?.status === "complete" && extractionJob.extractedFields
+      ? "mirror"
+      : allReceived
+        ? extractionJob?.status === "failed"
+          ? "failed"
+          : extractionJob?.status === "pending" ||
+              extractionJob?.status === "processing"
+            ? "reading"
+            : "done"
+        : null;
+
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col items-center text-center">
-      {/* N-01: heading treatment carried forward from ReadyPlaceholder.
-          Every size in this block is a dvh clamp so the header compresses
-          fluidly on short viewports (small Androids, browser chrome
-          expanded) — the card stack below flexes into whatever height this
-          block leaves over. */}
-      <ShieldCheck
-        aria-hidden="true"
-        className="mb-[clamp(0.25rem,1dvh,0.75rem)] h-[clamp(1.25rem,3dvh,1.75rem)] w-[clamp(1.25rem,3dvh,1.75rem)] text-capture-accent"
-      />
-      <h1 className="mb-1 text-[clamp(1rem,2.6dvh,1.25rem)] font-semibold text-capture-ink">
+    <div className="flex w-full flex-col">
+      {/* N-08: one aria-live region — count changes announce without
+              stealing focus. Drawn like the desktop card's step tabs: the
+              count in purple over one segment per required document. */}
+      <div className="flex flex-col gap-2">
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-lf flex items-center gap-1.5 text-[13px] leading-[18px] font-medium"
+        >
+          {allReceived ? (
+            <Check aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
+          ) : null}
+          {allReceived
+            ? "All 3 documents received"
+            : `${count} of 3 documents received`}
+        </p>
+        <div aria-hidden="true" className="grid grid-cols-3 gap-1.5">
+          {DOCUMENT_SLOTS.map((slot, i) => (
+            <span
+              key={slot}
+              className={`h-1 rounded-full transition-colors duration-300 ease-out motion-reduce:transition-none ${
+                i < count ? "bg-lf" : "bg-border"
+              }`}
+            />
+          ))}
+        </div>
+      </div>
+
+      <h1 className="mt-6 text-[22px] leading-7 font-[550] tracking-[-0.01em] text-balance">
         Add your documents
       </h1>
-      <p className="text-[clamp(0.75rem,1.9dvh,0.875rem)] leading-tight text-capture-ink-muted">
-        Take photos of your Driver&apos;s License and insurance card.
+      <p className="text-muted-foreground mt-1.5 text-[15px] leading-[22px] text-pretty">
+        Take photos of your driver&apos;s license and insurance card.
         They&apos;re used only to fill in your details.
       </p>
 
-      {/* N-08: one aria-live region — count changes announce without stealing
-          focus; at 3/3 the line swaps to the accent completion treatment. */}
-      <p
-        role="status"
-        aria-live="polite"
-        className={`mt-[clamp(0.375rem,1.2dvh,0.75rem)] text-[clamp(0.75rem,1.8dvh,0.875rem)] ${
-          allReceived
-            ? "font-semibold text-capture-accent"
-            : "text-capture-ink-muted"
-        }`}
-      >
-        {allReceived
-          ? "All 3 documents received"
-          : `${count} of 3 documents received`}
-      </p>
-
-      {/* The flex-distributed region: min-h-0 + flex-1 hands the cards the
-          exact height the viewport has left, split equally by SlotCard's
-          own flex-1 — no viewport-math constants anywhere. Four cards in the
-          port: the 3 required slots plus the optional Dr. Script card
-          (locked decision 2). */}
-      <div className="mt-[clamp(0.375rem,1dvh,0.5rem)] flex min-h-0 w-full flex-1 flex-col gap-[clamp(0.375rem,1.2dvh,0.75rem)]">
+      {/* Four cards in the port: the 3 required slots plus the optional
+              Dr. Script card (locked decision 2). */}
+      <div className="mt-6 flex flex-col gap-2.5">
         {ALL_UPLOAD_SLOTS.map((docType) => (
           <SlotCard
             key={docType}
@@ -885,22 +1010,23 @@ export function UploadSurface({
         ))}
       </div>
 
-      {/* REVW-06. Gated on the JOB reaching "complete" with fields present —
-          deliberately NOT on the session reaching "review". The desktop's
-          narrative advances on "review" regardless of job state, so copying
-          that rule here would paint an empty mirror during a retry. */}
-      {extractionJob?.status === "complete" && extractionJob.extractedFields ? (
-        <ExtractedMirror job={extractionJob} />
-      ) : allReceived ? (
-        <p className="mt-6 text-sm text-capture-ink-muted">
-          {extractionJob?.status === "failed"
-            ? "We couldn't read your documents — continue on your computer."
-            : extractionJob?.status === "pending" ||
-                extractionJob?.status === "processing"
-              ? "Reading your documents..."
-              : "You're done on this phone — go back to your computer to continue."}
-        </p>
-      ) : null}
+      {/* What happens next, under the cards. Each change is a
+              fade-through, and the height springs between them. */}
+      <AutoHeight transition={spring.morphHalf}>
+        <AnimatePresence mode="wait" initial={false}>
+          {note === "mirror" && extractionJob ? (
+            <FlowScreen key="mirror" className="pt-8">
+              <ExtractedMirror job={extractionJob} />
+            </FlowScreen>
+          ) : note !== null && note !== "mirror" ? (
+            <FlowScreen key={note} className="pt-6">
+              <FlowItem>
+                <StatusNote kind={note} />
+              </FlowItem>
+            </FlowScreen>
+          ) : null}
+        </AnimatePresence>
+      </AutoHeight>
     </div>
   );
 }

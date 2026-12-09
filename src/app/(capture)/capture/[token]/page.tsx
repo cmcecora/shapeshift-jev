@@ -8,6 +8,7 @@ import {
   ConsumedPanel,
   ExpiredPanel,
   InvalidPanel,
+  StatePanel,
 } from "@/app/(capture)/_components/TerminalStates";
 
 import { redeemCaptureAction } from "./actions";
@@ -31,29 +32,24 @@ type CaptureTokenPageProps = {
  * which survive unchanged.
  */
 function ContinuePanel({ token }: { token: string }) {
+  // The message centers; the button sits at the bottom of the page, in
+  // thumb reach (both are flex children of CaptureShell's column).
   return (
-    <div className="flex flex-col items-center text-center">
-      <ShieldCheck
-        aria-hidden="true"
-        className="mb-4 h-10 w-10 text-capture-accent"
-      />
-      <h1 className="mb-2 text-xl font-semibold text-capture-ink">
-        Continue on this phone
-      </h1>
-      <p className="mb-6 text-base text-capture-ink-muted">
+    <>
+      <StatePanel icon={ShieldCheck} tone="brand" title="Continue on this phone">
         You scanned the code from your computer. Tap Continue to connect this
         phone — each code works once, so tap only when you&apos;re ready.
-      </p>
+      </StatePanel>
       <form action={redeemCaptureAction} className="w-full">
         <input type="hidden" name="token" value={token} />
         <button
           type="submit"
-          className="min-h-[48px] w-full rounded-[10px] bg-capture-accent font-semibold text-capture-canvas"
+          className="h-12 w-full rounded-full bg-lf text-[16px] font-medium text-white transition-[scale] duration-[120ms] ease-out outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           Continue
         </button>
       </form>
-    </div>
+    </>
   );
 }
 

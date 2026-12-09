@@ -1,6 +1,12 @@
 import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
 
 import "./capture.css";
+
+// Shapeshift's typeface. next/font downloads it at build time and serves it
+// from this app's own origin, so the phone makes no runtime third-party
+// request for it (same config as the app root layout, so the files dedupe).
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 // T-16-05-01 (threat register): this is a sibling ROOT layout, not a nested
 // one -- its own <html>/<body>, importing none of the (app) root layout's
@@ -24,13 +30,15 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#fafaf9",
+  colorScheme: "light",
 };
 
 export default function CaptureLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={geistSans.variable}>
       <body>{children}</body>
     </html>
   );

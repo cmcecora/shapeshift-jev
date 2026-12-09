@@ -25,15 +25,18 @@
  * Every callback is optional and every failure degrades to the manual form —
  * the panel never blocks anything.
  *
- * Styling: glp1-scope classes (handshake-panel, qr-*, extraction-panel,
- * otp-*, form-*) from @/app/glp1.scope.css — :where()-scoped, so nothing
- * leaks outside the .glp1-scope wrapper.
+ * Styling: the eligibility card's own idioms (titles, labeled inputs, the
+ * purple pill and link buttons) on the app's Tailwind tokens. Each phase is a
+ * FlowScreen, so phase changes use the card's half-speed fade-through and the
+ * card's AutoHeight springs to the new height.
  */
+import { Check } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import * as React from "react";
 
-import "@/app/glp1.scope.css";
-
 import { useIdCaptureSession } from "@/components/id-capture/useIdCaptureSession";
+import { FlowFocus, FlowItem, FlowScreen } from "@/components/intents/shared";
+import { Input } from "@/components/ui/input";
 import {
   deriveSyncNarrative,
   type SyncNarrative,
@@ -45,6 +48,8 @@ import {
 } from "@/lib/id-capture/map-extracted";
 import type { UploadStatusData } from "@/lib/id-capture/types";
 import { US_STATE_NAME_BY_ABBR } from "@/lib/id-capture/us-states";
+import { easeOut, flow, tween } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
 export type CardCapturePanelProps = {
   /** Extraction completed (session hit "review") — prefill form fields with these (editable). */
@@ -68,11 +73,155 @@ function formatPhone(v: string): string {
   return digits;
 }
 
+// ============ Card idioms (match InsuranceStep / shared.tsx) ============
+const LF = "#4a2d9c";
+const title = "text-[17px] leading-6 font-[550]";
+const body = "text-ink-2 text-[14px] leading-5";
+const meta = "text-muted-foreground text-[13px] leading-[18px]";
+const errorText = "text-destructive text-[13px] leading-5";
+const linkButton =
+  "rounded-md text-[14px] font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+// ui/input's look, for the native <select>s.
+const selectClass =
+  "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-2 text-base shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
+const qrSize = "size-[224px] sm:size-[256px]";
+
+/** The card's purple Continue pill, with the tap press (0.97, normal speed). Shows `hint` under it while disabled. */
+function Pill({
+  hint,
+  children,
+  ...props
+}: Omit<React.ComponentProps<"button">, "className" | "style"> & {
+  hint?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        {...props}
+        className="focus-visible:outline-ring h-12 w-full rounded-full text-[16px] font-medium text-white transition-[opacity,scale] duration-[120ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 enabled:active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+        style={{ background: LF }}
+      >
+        {children}
+      </button>
+      {props.disabled && hint ? (
+        <span className="text-muted-foreground text-center text-[12px]">
+          {hint}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** A purple underlined link button; disabled reads as plain muted text. */
+function LinkButton({
+  disabled,
+  ...props
+}: Omit<React.ComponentProps<"button">, "className" | "style">) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      {...props}
+      className={cn(
+        linkButton,
+        "disabled:text-muted-foreground disabled:no-underline",
+      )}
+      style={disabled ? undefined : { color: LF }}
+    />
+  );
+}
+
+function Labeled({
+  text,
+  htmlFor,
+  optional,
+  flagNote,
+  children,
+}: {
+  text: string;
+  htmlFor: string;
+  optional?: boolean;
+  /** Id for a "please double-check" note under a field extraction wasn't sure about (outside the label, so it isn't part of the name). */
+  flagNote?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={htmlFor} className="text-ink-2 text-[13px]">
+        {text}{" "}
+        {optional && <span className="text-muted-foreground">(optional)</span>}
+      </label>
+      {children}
+      {flagNote ? (
+        <span id={flagNote} className="text-caution-text text-[12px] leading-4">
+          Please double-check
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Something that appears inside a screen that is already showing (an error, a button): the flow's block rise. */
+function Reveal({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={reduce ? tween.fade : { duration: flow.in, ease: easeOut }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/** The panel's one way out, in every phase: the original two-photo upload layout. */
+function ManualLink({ onClick }: { onClick: () => void }) {
+  return (
+    <FlowItem className="flex justify-center">
+      <LinkButton onClick={onClick}>Enter insurance info manually</LinkButton>
+    </FlowItem>
+  );
+}
+
+/** CheckingScreen's in-progress ring; reduced motion leaves it still. */
+function Spinner() {
+  return (
+    <span
+      aria-hidden
+      className="border-border size-4 shrink-0 rounded-full border-2 border-t-[#4a2d9c] motion-safe:animate-spin"
+    />
+  );
+}
+
+/** CheckingScreen's done mark. */
+function CheckDot() {
+  return (
+    <span
+      aria-hidden
+      className="grid size-5 shrink-0 place-items-center rounded-full text-white"
+      style={{ background: LF }}
+    >
+      <Check className="size-3" strokeWidth={3} />
+    </span>
+  );
+}
+
 // ============ Sub-state A: phone input ============
 function PhoneSubA({
   onSession,
+  onSkip,
 }: {
   onSession: (token: string, devBypassActive: boolean, phone: string) => void;
+  onSkip: () => void;
 }) {
   const [phone, setPhone] = React.useState("");
   const [sending, setSending] = React.useState(false);
@@ -105,51 +254,66 @@ function PhoneSubA({
   };
 
   return (
-    <div>
-      <div className="form-group">
-        <label className="form-label" htmlFor="capture-phone-input">
-          Phone Number
-        </label>
-        <input
-          id="capture-phone-input"
-          type="tel"
-          autoComplete="tel"
-          inputMode="tel"
-          placeholder="(555) 123-4567"
-          className="form-input"
-          value={phone}
-          onChange={(e) => setPhone(formatPhone(e.target.value))}
-        />
-      </div>
-      <button
-        type="button"
-        className="btn btn-primary"
-        style={{ width: "100%" }}
-        disabled={sending}
-        onClick={handleSend}
-      >
-        {sending ? "Sending..." : "Send Verification Code"}
-      </button>
-      {sendError ? (
-        <div className="form-error visible" role="alert">
-          {sendError}
-        </div>
-      ) : null}
-    </div>
+    <FlowScreen className="flex flex-col gap-4">
+      <FlowItem className="flex flex-col gap-1">
+        <h2 className={title}>Add your card from your phone</h2>
+        <p className={body}>
+          We&apos;ll text you a code to confirm it&apos;s you, then show a QR
+          code that opens your phone&apos;s camera.
+        </p>
+      </FlowItem>
+      <FlowItem>
+        <Labeled text="Phone number" htmlFor="capture-phone-input">
+          <Input
+            id="capture-phone-input"
+            type="tel"
+            autoComplete="tel"
+            inputMode="tel"
+            placeholder="(555) 123-4567"
+            value={phone}
+            onChange={(e) => setPhone(formatPhone(e.target.value))}
+            aria-invalid={sendError ? true : undefined}
+            aria-describedby={sendError ? "capture-phone-error" : undefined}
+            className="tabular-nums"
+          />
+        </Labeled>
+        {sendError ? (
+          <Reveal>
+            <p
+              id="capture-phone-error"
+              role="alert"
+              className={cn(errorText, "mt-1.5")}
+            >
+              {sendError}
+            </p>
+          </Reveal>
+        ) : null}
+      </FlowItem>
+      <FlowItem>
+        <Pill disabled={sending} onClick={handleSend}>
+          {sending ? "Sending…" : "Send verification code"}
+        </Pill>
+      </FlowItem>
+      <ManualLink onClick={onSkip} />
+    </FlowScreen>
   );
 }
 
 // ============ Sub-state B: OTP ============
 function PhoneSubB({
   token,
+  phone,
   devBypassActive,
   onVerified,
   onBack,
+  onSkip,
 }: {
   token: string;
+  phone: string;
   devBypassActive: boolean;
   onVerified: () => void;
   onBack: () => void;
+  onSkip: () => void;
 }) {
   const inputsRef = React.useRef<Array<HTMLInputElement | null>>([]);
   const [digits, setDigits] = React.useState<string[]>(["", "", "", "", "", ""]);
@@ -230,56 +394,83 @@ function PhoneSubB({
     if (value && index < 5) inputsRef.current[index + 1]?.focus();
   };
 
+  // The error marks the cleared boxes until the next code is typed.
+  const invalid = otpError !== null && digits.every((d) => d === "");
+
   return (
-    <div>
-      <p className="step-desc">
-        Enter the 6-digit code we texted to your phone.
-        {devBypassActive ? " (Dev mode: use 123456)" : null}
-      </p>
-      <div className="otp-group">
-        {digits.map((digit, index) => (
-          <input
-            key={index}
-            ref={(el) => {
-              inputsRef.current[index] = el;
-            }}
-            className="otp-input"
-            inputMode="numeric"
-            autoComplete={index === 0 ? "one-time-code" : "off"}
-            value={digit}
-            onChange={(e) => setDigit(index, e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Backspace" && !digits[index] && index > 0) {
-                inputsRef.current[index - 1]?.focus();
-              }
-            }}
-          />
-        ))}
-      </div>
-      {otpError ? (
-        <div className="form-error visible" role="alert">
-          {otpError}
+    <FlowScreen className="flex flex-col gap-4">
+      <FlowItem className="flex flex-col gap-1">
+        <h2 id="capture-otp-title" className={title}>
+          Enter your code
+        </h2>
+        <p id="capture-otp-desc" className={body}>
+          We texted a 6-digit code to{" "}
+          <span className="text-foreground font-medium tabular-nums">
+            {phone}
+          </span>
+          .
+          {devBypassActive ? (
+            <span className="text-muted-foreground">
+              {" "}
+              Dev mode: use 123456.
+            </span>
+          ) : null}
+        </p>
+      </FlowItem>
+      <FlowItem>
+        <div
+          role="group"
+          aria-labelledby="capture-otp-title"
+          aria-describedby={
+            otpError ? "capture-otp-desc capture-otp-error" : "capture-otp-desc"
+          }
+          className="flex gap-2"
+        >
+          {digits.map((digit, index) => (
+            <input
+              key={index}
+              ref={(el) => {
+                inputsRef.current[index] = el;
+              }}
+              aria-label={`Digit ${index + 1} of 6`}
+              aria-invalid={invalid || undefined}
+              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 h-12 w-11 min-w-0 rounded-md border bg-transparent text-center font-mono text-[20px] font-medium tabular-nums shadow-xs transition-[color,box-shadow,border-color] outline-none focus-visible:ring-3 aria-invalid:ring-3"
+              inputMode="numeric"
+              autoComplete={index === 0 ? "one-time-code" : "off"}
+              value={digit}
+              onChange={(e) => setDigit(index, e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Backspace" && !digits[index] && index > 0) {
+                  inputsRef.current[index - 1]?.focus();
+                }
+              }}
+            />
+          ))}
         </div>
-      ) : null}
-      <button
-        type="button"
-        className="btn btn-secondary"
-        style={{ width: "100%" }}
-        disabled={resending || secsLeft > 0}
-        onClick={handleResend}
-      >
-        {resending
-          ? "Sending..."
-          : secsLeft > 0
-            ? `Resend code in ${secsLeft}s`
-            : "Resend code"}
-      </button>
-      <div className="text-center" style={{ marginTop: "var(--space-3)" }}>
-        <button type="button" className="btn btn-ghost" onClick={onBack}>
-          Use a different number
-        </button>
-      </div>
-    </div>
+        {otpError ? (
+          <Reveal>
+            <p
+              id="capture-otp-error"
+              role="alert"
+              className={cn(errorText, "mt-2")}
+            >
+              {otpError}
+            </p>
+          </Reveal>
+        ) : null}
+      </FlowItem>
+      <FlowItem className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <LinkButton disabled={resending || secsLeft > 0} onClick={handleResend}>
+          {resending
+            ? "Sending…"
+            : secsLeft > 0
+              ? `Resend code in ${secsLeft}s`
+              : "Resend code"}
+        </LinkButton>
+        <LinkButton onClick={onBack}>Use a different number</LinkButton>
+      </FlowItem>
+      <ManualLink onClick={onSkip} />
+    </FlowScreen>
   );
 }
 
@@ -292,10 +483,11 @@ function HandshakeSubC({
 }: {
   token: string;
   phone: string;
+  /** False when the panel has already moved on (the user skipped while a poll was in flight). */
   onAdvance: (job: {
     fields: WizardExtractedFields;
     flagged: string[];
-  }) => void;
+  }) => boolean;
   onSkip: () => void;
 }) {
   const hook = useIdCaptureSession(token);
@@ -428,10 +620,12 @@ function HandshakeSubC({
     if (advanceLatchRef.current?.token === token) return;
     advanceLatchRef.current = { token };
     const job = hook.extractionJob;
-    onAdvance({
+    const advanced = onAdvance({
       fields: toWizardExtracted(job?.extractedFields ?? null),
       flagged: job?.flaggedFields ?? [],
     });
+    // Skipped while this poll was in flight: the session is cancelled, so no ack after it.
+    if (!advanced) return;
     // Consumption ack, fire-and-forget — failed ack never blocks the advance.
     fetch(`/api/id-capture/sessions/${token}/extraction/ack`, {
       method: "POST",
@@ -516,177 +710,244 @@ function HandshakeSubC({
     phase === "expired" && !docsComplete && (error === null || error === "REGEN_FAILED");
   const showTryAgainButton = error === "ISSUE_FAILED";
 
+  // Which view of the handshake shows: the live code, the dead one, or "received". Each swap is a
+  // fade-through, so the card's height springs instead of jumping.
+  const view = docsComplete
+    ? "received"
+    : phase === "expired"
+      ? "expired"
+      : "scan";
+  // One live region for the whole handshake: a region that mounts with its text already in it is often not announced.
+  const live = showStatusRow
+    ? [statusLine, narrative.narration].filter(Boolean).join(" ")
+    : "";
+  // The received view's title holds its last line: at "review" the status row clears just as the view
+  // leaves, and dropping the line then would dip the card's height mid-transition.
+  const [heldStatus, setHeldStatus] = React.useState(statusLine);
+  if (statusLine && statusLine !== heldStatus) setHeldStatus(statusLine);
+  // Extraction still running (not ready, not failed).
+  const working =
+    narrative.narration !== null &&
+    !narrative.failure &&
+    hook.extractionJob?.status !== "complete";
+
   return (
-    <div>
-      <div className="handshake-panel" role="group" aria-labelledby="capture-qr-title">
-        <div
-          className={`qr-scan-cluster${docsComplete ? " collapsed" : ""}`}
-          aria-hidden={docsComplete || undefined}
-        >
-          <div className="qr-scan-cluster-inner">
-            <svg
-              width="32"
-              height="32"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="var(--color-accent-primary)"
-              strokeWidth="1.5"
-              style={{ marginBottom: "var(--space-3)" }}
-            >
-              <rect x="5" y="2" width="14" height="20" rx="2" />
-              <path d="M12 18h.01" />
-            </svg>
-            <h3 id="capture-qr-title" className="qr-title">
-              {phase === "expired"
-                ? "This code expired"
-                : "Scan this code with your phone"}
-            </h3>
-            <p className="qr-instruction">
-              {phase === "expired"
-                ? "Codes expire after 15 minutes for your security. Get a new one to keep going on your phone."
-                : "Point your phone's camera at the code to photograph your ID and insurance card. Keep this window open — you'll finish here."}
-            </p>
-            {showSkeleton ? <div className="qr-plaque qr-plaque-skeleton" /> : null}
-            {showPlaque ? (
-              <div className={`qr-plaque${phase === "expired" ? " qr-expired" : ""}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  className="qr-image"
-                  width={256}
-                  height={256}
-                  src={qrSvgDataUri ?? undefined}
-                  alt=""
-                  aria-hidden="true"
-                />
-                {phase === "expired" ? (
-                  <div className="qr-expired-overlay">
-                    <span className="qr-expired-label">Code expired</span>
+    <FlowScreen className="flex flex-col gap-4">
+      <div
+        role="group"
+        aria-labelledby="capture-qr-title"
+        className="flex flex-col gap-4"
+      >
+        <p role="status" aria-live="polite" className="sr-only">
+          {live}
+        </p>
+        <AnimatePresence mode="wait">
+          {view === "scan" ? (
+            <FlowScreen key="scan" className="flex flex-col gap-4">
+              <FlowItem className="flex flex-col gap-1">
+                <h2 id="capture-qr-title" className={title}>
+                  Scan this code with your phone
+                </h2>
+                <p className={body}>
+                  Point your phone&apos;s camera at the code to photograph your
+                  ID and insurance card. Keep this window open — you&apos;ll
+                  finish here.
+                </p>
+              </FlowItem>
+              {showSkeleton || showPlaque ? (
+                <FlowItem className="bg-secondary flex flex-col items-center gap-3 rounded-xl px-4 py-5 text-center">
+                  <div className="ring-border rounded-md bg-white p-3 ring-1">
+                    {showPlaque ? (
+                      <motion.img
+                        className={cn("block", qrSize)}
+                        width={256}
+                        height={256}
+                        src={qrSvgDataUri ?? undefined}
+                        alt=""
+                        aria-hidden="true"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={tween.crossfade}
+                      />
+                    ) : (
+                      <div
+                        className={cn(
+                          "bg-secondary rounded-sm motion-safe:animate-pulse",
+                          qrSize,
+                        )}
+                      />
+                    )}
                   </div>
+                  {showStatusRow && statusLine ? (
+                    <p
+                      aria-hidden
+                      className="text-ink-2 flex items-center gap-2 text-[14px] leading-5 font-medium"
+                    >
+                      <Spinner />
+                      {statusLine}
+                    </p>
+                  ) : null}
+                  {phase === "active" ? (
+                    <Reveal>
+                      <p className={cn(meta, "max-w-[36ch] text-balance")}>
+                        <span
+                          className={
+                            expiryWarning ? "text-caution-text" : undefined
+                          }
+                        >
+                          {expiryWarning
+                            ? "This code expires in less than 2 minutes."
+                            : "This code works for the next 15 minutes."}
+                        </span>
+                        {smsAvailable ? (
+                          <>
+                            {" "}
+                            We also texted this link to{" "}
+                            <span className="text-ink-2 font-medium tabular-nums">
+                              {phone}
+                            </span>
+                            .
+                          </>
+                        ) : null}
+                      </p>
+                    </Reveal>
+                  ) : null}
+                </FlowItem>
+              ) : null}
+            </FlowScreen>
+          ) : view === "expired" ? (
+            <FlowScreen key="expired" className="flex flex-col gap-4">
+              <FlowItem className="flex flex-col gap-1">
+                <h2 id="capture-qr-title" className={title}>
+                  This code expired
+                </h2>
+                <p className={body}>
+                  Codes expire after 15 minutes for your security. Get a new one
+                  to keep going on your phone.
+                </p>
+              </FlowItem>
+              {showPlaque ? (
+                <FlowItem className="bg-secondary flex justify-center rounded-xl px-4 py-5">
+                  <div className="ring-border relative rounded-md bg-white p-3 ring-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a data URI from the handoff response */}
+                    <img
+                      className={cn("block opacity-[0.18] grayscale", qrSize)}
+                      width={256}
+                      height={256}
+                      src={qrSvgDataUri ?? undefined}
+                      alt=""
+                      aria-hidden="true"
+                    />
+                    <span className="text-foreground ring-border absolute top-1/2 left-1/2 -translate-1/2 rounded-full bg-white px-3 py-1 text-[13px] font-medium whitespace-nowrap shadow-[var(--shadow-rest)] ring-1">
+                      Code expired
+                    </span>
+                  </div>
+                </FlowItem>
+              ) : null}
+              {showRegenerateButton ? (
+                <FlowItem>
+                  <Pill disabled={regenerating} onClick={handleRegenerate}>
+                    {regenerating ? "Getting a new code…" : "Get a new code"}
+                  </Pill>
+                </FlowItem>
+              ) : null}
+            </FlowScreen>
+          ) : (
+            <FlowScreen key="received" className="flex flex-col gap-4">
+              <FlowItem className="flex flex-col gap-1">
+                {showStatusRow && heldStatus ? (
+                  <h2
+                    id="capture-qr-title"
+                    className={cn(title, "flex items-center gap-2")}
+                  >
+                    <CheckDot />
+                    {heldStatus}
+                  </h2>
                 ) : null}
-              </div>
-            ) : null}
-          </div>
-        </div>
+                {showStatusRow && narrative.narration ? (
+                  <p
+                    aria-hidden
+                    className={cn(body, "flex items-center gap-2")}
+                  >
+                    <span className="grid size-5 shrink-0 place-items-center">
+                      {working ? <Spinner /> : null}
+                    </span>
+                    {narrative.narration}
+                  </p>
+                ) : null}
+              </FlowItem>
+              {narrative.failure ? (
+                <Reveal className="flex flex-col gap-3">
+                  <p role="alert" className={errorText}>
+                    {retryError ?? narrative.failure.message}
+                    {narrative.failure.code === "DOC_TYPE_REJECTED" ? (
+                      <> Retake the photo on your phone to try again.</>
+                    ) : null}
+                  </p>
+                  {narrative.failure.retryable ? (
+                    <Pill disabled={retrying} onClick={handleRetry}>
+                      {retrying ? "Extracting your details…" : "Try again"}
+                    </Pill>
+                  ) : null}
+                </Reveal>
+              ) : null}
+            </FlowScreen>
+          )}
+        </AnimatePresence>
 
-        {showStatusRow && (statusLine || narrative.narration) ? (
-          <div role="status" aria-live="polite">
-            <div className="handshake-status">
-              <div className={"pulse-dot" + (narrative.dotSuccess ? " success" : "")} />
-              <span>{statusLine}</span>
-            </div>
-            {narrative.narration ? (
-              <p className="narration-line">{narrative.narration}</p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {narrative.failure ? (
-          <div className="form-error visible" role="alert">
-            {retryError ?? narrative.failure.message}
-            {narrative.failure.code === "DOC_TYPE_REJECTED" ? (
-              <> Retake the photo on your phone to try again.</>
-            ) : null}
-          </div>
-        ) : null}
-        {narrative.failure && narrative.failure.retryable ? (
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ width: "100%" }}
-            disabled={retrying}
-            onClick={handleRetry}
-          >
-            {retrying ? "Extracting your details..." : "Try again"}
-          </button>
-        ) : null}
         {hook.unauthorized ? (
-          <div className="form-error visible" role="alert">
-            Session expired or invalid. Please start over.
-          </div>
+          <Reveal>
+            <p role="alert" className={errorText}>
+              Session expired or invalid. Please start over.
+            </p>
+          </Reveal>
         ) : null}
-
-        <div
-          className={`qr-scan-cluster${docsComplete ? " collapsed" : ""}`}
-          aria-hidden={docsComplete || undefined}
-        >
-          <div className="qr-scan-cluster-inner">
-            {phase === "active" ? (
-              <p className="qr-expiry">
-                {expiryWarning
-                  ? "This code expires in less than 2 minutes."
-                  : "This code works for the next 15 minutes."}
-              </p>
-            ) : null}
-            {phase === "active" && smsAvailable ? (
-              <p className="qr-sms">
-                We also texted this link to <strong>{phone}</strong>.
-              </p>
-            ) : null}
-          </div>
-        </div>
-
         {error === "ISSUE_FAILED" ? (
-          <div className="form-error visible" role="alert">
-            Couldn&apos;t create your secure code. Try again.
-          </div>
+          <Reveal>
+            <p role="alert" className={errorText}>
+              Couldn&apos;t create your secure code. Try again.
+            </p>
+          </Reveal>
         ) : null}
         {error === "REGEN_FAILED" ? (
-          <div className="form-error visible" role="alert">
-            Couldn&apos;t get a new code. Try again.
-          </div>
+          <Reveal>
+            <p role="alert" className={errorText}>
+              Couldn&apos;t get a new code. Try again.
+            </p>
+          </Reveal>
         ) : null}
         {error === "NOT_ELIGIBLE" ? (
-          <div className="form-error visible" role="alert">
-            This session has ended. Start over to try again, or enter your
-            information manually.
-          </div>
+          <Reveal>
+            <p role="alert" className={errorText}>
+              This session has ended. Start over to try again, or enter your
+              information manually.
+            </p>
+          </Reveal>
         ) : null}
         {error === "ALREADY_CONSUMED" ? (
-          <div className="form-error visible" role="alert">
-            Your phone already scanned this code. Keep going there — you
-            don&apos;t need a new one.
-          </div>
+          <Reveal>
+            <p role="alert" className={errorText}>
+              Your phone already scanned this code. Keep going there — you
+              don&apos;t need a new one.
+            </p>
+          </Reveal>
         ) : null}
 
         {error === "NOT_ELIGIBLE" || hook.unauthorized ? (
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ width: "100%" }}
-            onClick={handleSkip}
-          >
-            Start over
-          </button>
+          <Reveal>
+            <Pill onClick={handleSkip}>Start over</Pill>
+          </Reveal>
         ) : null}
         {showTryAgainButton ? (
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ width: "100%" }}
-            disabled={regenerating}
-            onClick={handleRegenerate}
-          >
-            {regenerating ? "Getting a new code..." : "Try again"}
-          </button>
-        ) : null}
-        {showRegenerateButton ? (
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ width: "100%" }}
-            disabled={regenerating}
-            onClick={handleRegenerate}
-          >
-            {regenerating ? "Getting a new code..." : "Get a new code"}
-          </button>
+          <Reveal>
+            <Pill disabled={regenerating} onClick={handleRegenerate}>
+              {regenerating ? "Getting a new code…" : "Try again"}
+            </Pill>
+          </Reveal>
         ) : null}
       </div>
-      <div className="text-center mt-6 qr-skip">
-        <button type="button" className="btn btn-ghost" onClick={handleSkip}>
-          Skip — I&apos;ll enter my information manually
-        </button>
-      </div>
-    </div>
+      <ManualLink onClick={handleSkip} />
+    </FlowScreen>
   );
 }
 
@@ -770,207 +1031,252 @@ function ReviewSubD({
     }
   };
 
-  const inputClass = (key: string) =>
-    "form-input" + (isFlagged(key) ? " flagged" : "");
+  // A field extraction wasn't sure about gets a caution border and a note (color alone isn't enough).
+  const flagId = (key: string, id: string) =>
+    isFlagged(key) ? `${id}-flag` : undefined;
+  const flagClass = (key: string) =>
+    isFlagged(key) ? "border-caution" : undefined;
 
   return (
-    <div className="extraction-panel">
-      <span className="extraction-badge">Details extracted</span>
-      <p className="step-desc">
-        Check what we read from your documents — fix anything that&apos;s
-        wrong before continuing.
-      </p>
+    <FlowScreen className="flex flex-col gap-4">
+      <FlowItem className="flex flex-col gap-1">
+        <h2 className={title}>Review your details</h2>
+        <p className={body}>
+          Here&apos;s what we read from your documents. Fix anything that&apos;s
+          wrong before continuing.
+          {flagged.length > 0
+            ? " We marked the ones we weren't sure about."
+            : null}
+        </p>
+      </FlowItem>
 
-      <div className="form-group">
-        <label className="form-label" htmlFor="capture-review-first">
-          First name
-        </label>
-        <input
-          id="capture-review-first"
-          className={inputClass("firstName")}
-          value={ext.firstName}
-          onChange={(e) => {
-            mark("firstName");
-            setExt((p) => ({ ...p, firstName: e.target.value }));
-          }}
-        />
-      </div>
-      <div className="form-group">
-        <label className="form-label" htmlFor="capture-review-last">
-          Last name
-        </label>
-        <input
-          id="capture-review-last"
-          className={inputClass("lastName")}
-          value={ext.lastName}
-          onChange={(e) => {
-            mark("lastName");
-            setExt((p) => ({ ...p, lastName: e.target.value }));
-          }}
-        />
-      </div>
-      <div className="form-row">
-        <div className="form-group">
-          <label className="form-label" htmlFor="capture-review-sex">
-            Sex
-          </label>
-          <select
-            id="capture-review-sex"
-            className={inputClass("sex")}
-            value={ext.sex}
-            onChange={(e) => {
-              mark("sex");
-              setExt((p) => ({ ...p, sex: e.target.value }));
-            }}
-          >
-            <option value="">Select…</option>
-            <option value="male">Male</option>
-            <option value="female">Female</option>
-            <option value="other">Other</option>
-          </select>
-        </div>
-        <div className="form-group">
-          <label className="form-label" htmlFor="capture-review-dob">
-            Date of birth
-          </label>
-          <input
-            id="capture-review-dob"
-            type="date"
-            className={inputClass("dob")}
-            value={ext.dob}
-            onChange={(e) => {
-              mark("dob");
-              setExt((p) => ({ ...p, dob: e.target.value }));
-            }}
-          />
-        </div>
-      </div>
-
-      <div className="form-group">
-        <label className="form-label" htmlFor="capture-review-street">
-          Street address
-        </label>
-        <input
-          id="capture-review-street"
-          className={inputClass("address")}
-          value={addr.street}
-          onChange={(e) => {
-            mark("address");
-            setAddr((p) => ({ ...p, street: e.target.value }));
-          }}
-        />
-      </div>
-      <div className="form-row">
-        <div className="form-group">
-          <label className="form-label" htmlFor="capture-review-city">
-            City
-          </label>
-          <input
-            id="capture-review-city"
-            className="form-input"
-            value={addr.city}
-            onChange={(e) => setAddr((p) => ({ ...p, city: e.target.value }))}
-          />
-        </div>
-        <div className="form-group">
-          <label className="form-label" htmlFor="capture-review-apt">
-            Apt / unit
-          </label>
-          <input
-            id="capture-review-apt"
-            className="form-input"
-            value={addr.apt}
-            onChange={(e) => setAddr((p) => ({ ...p, apt: e.target.value }))}
-          />
-        </div>
-      </div>
-      <div className="form-row">
-        <div className="form-group">
-          <label className="form-label" htmlFor="capture-review-state">
-            State
-          </label>
-          <select
-            id="capture-review-state"
-            className={inputClass("state")}
-            value={addr.state}
-            onChange={(e) => {
-              mark("state");
-              setAddr((p) => ({ ...p, state: e.target.value }));
-            }}
-          >
-            <option value="">Select…</option>
-            {STATE_NAMES.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-group">
-          <label className="form-label" htmlFor="capture-review-zip">
-            ZIP
-          </label>
-          <input
-            id="capture-review-zip"
-            className="form-input"
-            value={addr.zip}
-            onChange={(e) => setAddr((p) => ({ ...p, zip: e.target.value }))}
-          />
-        </div>
-      </div>
-
-      <div className="form-row">
-        <div className="form-group">
-          <label className="form-label" htmlFor="capture-review-insco">
-            Insurance company
-          </label>
-          <input
+      <FlowItem className="grid grid-cols-2 gap-3">
+        <Labeled
+          text="Insurance company"
+          htmlFor="capture-review-insco"
+          flagNote={flagId("insCompany", "capture-review-insco")}
+        >
+          <Input
             id="capture-review-insco"
-            className={inputClass("insCompany")}
+            required
+            autoComplete="off"
+            className={flagClass("insCompany")}
+            aria-describedby={flagId("insCompany", "capture-review-insco")}
             value={ext.insCompany}
             onChange={(e) => {
               mark("insCompany");
               setExt((p) => ({ ...p, insCompany: e.target.value }));
             }}
           />
-        </div>
-        <div className="form-group">
-          <label className="form-label" htmlFor="capture-review-mid">
-            Member ID
-          </label>
-          <input
+        </Labeled>
+        <Labeled
+          text="Member ID"
+          htmlFor="capture-review-mid"
+          flagNote={flagId("insMemberId", "capture-review-mid")}
+        >
+          <Input
             id="capture-review-mid"
-            className={inputClass("insMemberId")}
+            required
+            autoComplete="off"
+            spellCheck={false}
+            className={cn("font-mono", flagClass("insMemberId"))}
+            aria-describedby={flagId("insMemberId", "capture-review-mid")}
             value={ext.insMemberId}
             onChange={(e) => {
               mark("insMemberId");
               setExt((p) => ({ ...p, insMemberId: e.target.value }));
             }}
           />
+        </Labeled>
+      </FlowItem>
+
+      <FlowItem className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-3">
+          <Labeled
+            text="First name"
+            htmlFor="capture-review-first"
+            flagNote={flagId("firstName", "capture-review-first")}
+          >
+            <Input
+              id="capture-review-first"
+              required
+              autoComplete="given-name"
+              className={flagClass("firstName")}
+              aria-describedby={flagId("firstName", "capture-review-first")}
+              value={ext.firstName}
+              onChange={(e) => {
+                mark("firstName");
+                setExt((p) => ({ ...p, firstName: e.target.value }));
+              }}
+            />
+          </Labeled>
+          <Labeled
+            text="Last name"
+            htmlFor="capture-review-last"
+            flagNote={flagId("lastName", "capture-review-last")}
+          >
+            <Input
+              id="capture-review-last"
+              required
+              autoComplete="family-name"
+              className={flagClass("lastName")}
+              aria-describedby={flagId("lastName", "capture-review-last")}
+              value={ext.lastName}
+              onChange={(e) => {
+                mark("lastName");
+                setExt((p) => ({ ...p, lastName: e.target.value }));
+              }}
+            />
+          </Labeled>
         </div>
-      </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Labeled
+            text="Sex"
+            htmlFor="capture-review-sex"
+            flagNote={flagId("sex", "capture-review-sex")}
+          >
+            <select
+              id="capture-review-sex"
+              required
+              className={cn(selectClass, flagClass("sex"))}
+              aria-describedby={flagId("sex", "capture-review-sex")}
+              value={ext.sex}
+              onChange={(e) => {
+                mark("sex");
+                setExt((p) => ({ ...p, sex: e.target.value }));
+              }}
+            >
+              <option value="">Select…</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+            </select>
+          </Labeled>
+          <Labeled
+            text="Date of birth"
+            htmlFor="capture-review-dob"
+            flagNote={flagId("dob", "capture-review-dob")}
+          >
+            <Input
+              id="capture-review-dob"
+              type="date"
+              required
+              className={cn("tabular-nums", flagClass("dob"))}
+              aria-describedby={flagId("dob", "capture-review-dob")}
+              value={ext.dob}
+              onChange={(e) => {
+                mark("dob");
+                setExt((p) => ({ ...p, dob: e.target.value }));
+              }}
+            />
+          </Labeled>
+        </div>
+      </FlowItem>
+
+      <FlowItem className="flex flex-col gap-3">
+        <Labeled
+          text="Street address"
+          htmlFor="capture-review-street"
+          flagNote={flagId("address", "capture-review-street")}
+        >
+          <Input
+            id="capture-review-street"
+            required
+            autoComplete="off"
+            className={flagClass("address")}
+            aria-describedby={flagId("address", "capture-review-street")}
+            value={addr.street}
+            onChange={(e) => {
+              mark("address");
+              setAddr((p) => ({ ...p, street: e.target.value }));
+            }}
+          />
+        </Labeled>
+        <div className="grid grid-cols-2 gap-3">
+          <Labeled text="Apt / unit" htmlFor="capture-review-apt" optional>
+            <Input
+              id="capture-review-apt"
+              autoComplete="off"
+              value={addr.apt}
+              onChange={(e) => setAddr((p) => ({ ...p, apt: e.target.value }))}
+            />
+          </Labeled>
+          <Labeled text="City" htmlFor="capture-review-city">
+            <Input
+              id="capture-review-city"
+              required
+              autoComplete="off"
+              value={addr.city}
+              onChange={(e) => setAddr((p) => ({ ...p, city: e.target.value }))}
+            />
+          </Labeled>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Labeled
+            text="State"
+            htmlFor="capture-review-state"
+            flagNote={flagId("state", "capture-review-state")}
+          >
+            <select
+              id="capture-review-state"
+              required
+              className={cn(selectClass, flagClass("state"))}
+              aria-describedby={flagId("state", "capture-review-state")}
+              value={addr.state}
+              onChange={(e) => {
+                mark("state");
+                setAddr((p) => ({ ...p, state: e.target.value }));
+              }}
+            >
+              <option value="">Select…</option>
+              {STATE_NAMES.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Labeled>
+          <Labeled text="ZIP" htmlFor="capture-review-zip">
+            <Input
+              id="capture-review-zip"
+              required
+              autoComplete="off"
+              inputMode="numeric"
+              className="tabular-nums"
+              value={addr.zip}
+              onChange={(e) => setAddr((p) => ({ ...p, zip: e.target.value }))}
+            />
+          </Labeled>
+        </div>
+      </FlowItem>
 
       {confirmError ? (
-        <div className="form-error visible" role="alert">
-          {confirmError}
-        </div>
+        <Reveal>
+          <p role="alert" className={errorText}>
+            {confirmError}
+          </p>
+        </Reveal>
       ) : null}
 
-      <button
-        type="button"
-        className="btn btn-primary"
-        style={{ width: "100%" }}
-        disabled={!canConfirm}
-        onClick={handleConfirm}
-      >
-        {confirming ? "Saving..." : "Confirm and continue"}
-      </button>
-      <div className="text-center mt-3">
-        <button type="button" className="btn btn-ghost" onClick={onSkip}>
-          Enter my information manually instead
-        </button>
-      </div>
-    </div>
+      <FlowItem>
+        <Pill
+          disabled={!canConfirm}
+          onClick={handleConfirm}
+          hint={confirming ? undefined : "Fill in every field to continue"}
+        >
+          {confirming ? "Saving…" : "Confirm and continue"}
+        </Pill>
+      </FlowItem>
+      <ManualLink
+        onClick={() => {
+          // Same fire-and-forget cancel as the handshake's skip: a "review" session is cancellable.
+          fetch(`/api/id-capture/sessions/${token}/cancel`, {
+            method: "POST",
+          }).catch(() => {});
+          onSkip();
+        }}
+      />
+    </FlowScreen>
   );
 }
 
@@ -993,7 +1299,31 @@ export function CardCapturePanel({
     flagged: string[];
   } | null>(null);
 
+  // Each phase change hands keyboard focus to the next phase's screen once the old one has left
+  // (FlowScreen only takes it when focus fell to <body> with the old screen).
+  const focusNext = React.useRef(false);
+  const flowFocus = React.useMemo(
+    () => ({
+      claim: () => {
+        const due = focusNext.current;
+        focusNext.current = false;
+        return due;
+      },
+    }),
+    [],
+  );
+  // The phase as of the latest transition. A leaving sub-state keeps running through its exit
+  // animation, so a request that lands after the user moved on (a verify after "Use a different
+  // number", a poll after skip) must not move the panel: each child callback checks it is still current.
+  const phaseRef = React.useRef<Phase>("phone");
+  const go = (next: Phase) => {
+    phaseRef.current = next;
+    focusNext.current = true;
+    setPhase(next);
+  };
+
   const handleSkip = () => {
+    phaseRef.current = "phone";
     setPhase("phone");
     setToken(null);
     setReview(null);
@@ -1001,61 +1331,92 @@ export function CardCapturePanel({
   };
 
   return (
-    <div className="glp1-scope">
-      {phase === "phone" ? (
-        <PhoneSubA
-          onSession={(newToken, bypass, newPhone) => {
-            setToken(newToken);
-            setDevBypassActive(bypass);
-            setPhone(newPhone);
-            setPhase("otp");
-          }}
-        />
-      ) : null}
+    <FlowFocus.Provider value={flowFocus}>
+      {/* One phase at a time, with the card's fade-through; the card's AutoHeight springs the height. */}
+      <AnimatePresence mode="wait">
+        {phase === "phone" ? (
+          <PhoneSubA
+            key="phone"
+            onSession={(newToken, bypass, newPhone) => {
+              if (phaseRef.current !== "phone") return;
+              setToken(newToken);
+              setDevBypassActive(bypass);
+              setPhone(newPhone);
+              go("otp");
+            }}
+            onSkip={handleSkip}
+          />
+        ) : null}
 
-      {phase === "otp" && token ? (
-        <PhoneSubB
-          token={token}
-          devBypassActive={devBypassActive}
-          onVerified={() => setPhase("handshake")}
-          onBack={handleSkip}
-        />
-      ) : null}
+        {phase === "otp" && token ? (
+          <PhoneSubB
+            key="otp"
+            token={token}
+            phone={phone}
+            devBypassActive={devBypassActive}
+            onVerified={() => {
+              if (phaseRef.current === "otp") go("handshake");
+            }}
+            // Back to phone entry, not the manual form. No cancel POST: the session is still
+            // awaiting_otp, which cancelSessionForManual's guarded update never touches.
+            onBack={() => {
+              if (phaseRef.current !== "otp") return;
+              setToken(null);
+              go("phone");
+            }}
+            onSkip={handleSkip}
+          />
+        ) : null}
 
-      {phase === "handshake" && token ? (
-        <HandshakeSubC
-          token={token}
-          phone={phone}
-          onAdvance={(result) => {
-            onPrefill?.(result.fields);
-            setReview(result);
-            setPhase("review");
-          }}
-          onSkip={handleSkip}
-        />
-      ) : null}
+        {phase === "handshake" && token ? (
+          <HandshakeSubC
+            key="handshake"
+            token={token}
+            phone={phone}
+            onAdvance={(result) => {
+              if (phaseRef.current !== "handshake") return false;
+              onPrefill?.(result.fields);
+              setReview(result);
+              go("review");
+              return true;
+            }}
+            onSkip={handleSkip}
+          />
+        ) : null}
 
-      {phase === "review" && token && review ? (
-        <ReviewSubD
-          token={token}
-          fields={review.fields}
-          flagged={review.flagged}
-          onConfirmed={(fields) => {
-            onComplete?.(fields);
-            setPhase("done");
-          }}
-          onSkip={handleSkip}
-        />
-      ) : null}
+        {phase === "review" && token && review ? (
+          <ReviewSubD
+            key="review"
+            token={token}
+            fields={review.fields}
+            flagged={review.flagged}
+            onConfirmed={(fields) => {
+              if (phaseRef.current !== "review") return;
+              onComplete?.(fields);
+              go("done");
+            }}
+            onSkip={handleSkip}
+          />
+        ) : null}
 
-      {phase === "done" ? (
-        <div className="handshake-panel" role="status">
-          <h3 className="qr-title">You&apos;re all set</h3>
-          <p className="qr-instruction">
-            Your information was confirmed. Continuing…
-          </p>
-        </div>
-      ) : null}
-    </div>
+        {phase === "done" ? (
+          <FlowScreen key="done">
+            <div role="status" className="flex flex-col gap-1">
+              <FlowItem>
+                <h2 className={cn(title, "flex items-center gap-2")}>
+                  <CheckDot />
+                  You&apos;re all set
+                </h2>
+              </FlowItem>
+              <FlowItem>
+                <p className={body}>
+                  Your information was confirmed. Continuing…
+                </p>
+              </FlowItem>
+            </div>
+          </FlowScreen>
+        ) : null}
+      </AnimatePresence>
+    </FlowFocus.Provider>
   );
 }

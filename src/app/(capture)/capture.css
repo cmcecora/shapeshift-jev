@@ -3,48 +3,84 @@
 /* The (capture) route group is exactly this directory tree -- unlike
    screenings.css, whose components live outside its route group, this
    island's own files are the only source that needs to feed utility
-   generation. */
+   generation. The one outside file is the shared motion helpers
+   (FlowScreen / FlowItem / AutoHeight) the upload surface reuses. */
 @source "./";
+@source "../../components/intents/shared.tsx";
 
+/* Shapeshift's tokens, mirrored from src/app/globals.css (same names, same
+   values) so the phone and the desktop card read as one product. Mirrored
+   rather than imported: globals.css pulls in the full app scan and shadcn,
+   which this island deliberately leaves out. The palette is reset first, so
+   only these colors exist here. */
 @theme {
-  --color-capture-canvas: #0f1117;
-  --color-capture-card: #262a38;
-  --color-capture-ink: #f1f5f9;
-  --color-capture-ink-muted: #94a3b8;
-  --color-capture-accent: #6ee7b7;
-  --color-capture-warning: #fbbf24;
-  --color-capture-error: #f87171;
-  /* Second option color for the add-photo drawer: the camera tile uses
-     accent (mint), the gallery tile uses this sky tone so the two choices
-     read as two distinct colored targets. */
-  --color-capture-info: #7dd3fc;
-  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-background: #fafaf9;
+  --color-foreground: #1a1a19;
+  --color-card: #ffffff;
+  --color-secondary: #f4f4f2;
+  --color-muted-foreground: #706e68;
+  --color-ink-2: #57564f;
+  --color-border: #e8e7e4;
+  --color-line-strong: #d6d4cf;
+  --color-ring: #3b5bdb;
+  --color-destructive: #e03131;
+  --color-positive: #2f9e44;
+  --color-positive-text: #1f7a33;
+  --color-caution: #e8590c;
+  --color-caution-text: #bb4c19;
+  /* LabFinder purple: the only action color. */
+  --color-lf: #4a2d9c;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  /* One concentric radius scale, as in globals.css. */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+
+  --shadow-rest: 0 1px 2px rgb(26 26 25 / 0.04), 0 1px 1px rgb(26 26 25 / 0.03);
+  --shadow-float: 0 2px 4px rgb(26 26 25 / 0.04), 0 20px 48px -12px rgb(26 26 25 / 0.14);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --animate-fade-in: fade-in 240ms var(--ease-out);
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
-/* Add-photo drawer entrance (used via animate-[...] arbitrary values;
-   motion-reduce:animate-none opts out). */
-@keyframes capture-sheet-in {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
+/* Belt-and-suspenders: the page color, ink and font apply directly to
+   <html>/<body> so nothing depends on a utility class reaching them (and
+   iOS overscroll shows the page color, not white). */
+html {
+  background: var(--color-background);
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
 }
-
-@keyframes capture-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* Belt-and-suspenders: the canvas/ink/font apply directly to <body> so
-   nothing depends on a utility class reaching that element. */
 body {
-  background: var(--color-capture-canvas);
-  color: var(--color-capture-ink);
+  background: var(--color-background);
+  color: var(--color-foreground);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "ss01", "cv11";
+}
+button {
+  touch-action: manipulation;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+svg.lucide {
+  stroke-width: 1.75;
+}
+::selection {
+  background: color-mix(in srgb, var(--color-lf) 12%, white);
+  color: var(--color-lf);
 }
