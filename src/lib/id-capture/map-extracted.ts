@@ -38,9 +38,12 @@ export type WizardExtractedFields = {
   sex: string;
   dob: string;
   address: string;
+  city: string;
   state: string;
+  zip: string;
   insCompany: string;
   insMemberId: string;
+  insGroupNumber: string;
 };
 
 /**
@@ -103,9 +106,12 @@ export function toWizardExtracted(
     sex: toWizardSex(fields?.sex),
     dob: clean(fields?.dob),
     address: clean(fields?.address),
+    city: clean(fields?.city),
     state: toWizardStateName(fields?.state),
+    zip: clean(fields?.zip),
     insCompany: clean(fields?.insCompany),
     insMemberId: clean(fields?.insMemberId),
+    insGroupNumber: clean(fields?.insGroupNumber),
   };
 }
 
@@ -164,10 +170,29 @@ const ZIP_AT_END = /\b(\d{5}(?:-\d{4})?)$/;
  */
 export function splitAddressLine(
   address: string | null | undefined,
+  city: string | null | undefined = "",
+  zip: string | null | undefined = "",
 ): SplitAddress {
   const line = clean(address);
   if (!line) return { ...EMPTY_ADDRESS };
 
+  const c = clean(city);
+  const z = clean(zip);
+  if (c || z) {
+    // Structured extraction: the model split the address already. Strip a
+    // trailing city/ZIP tail from the street line if the model repeated it.
+    let street = line;
+    for (const p of [c, z].filter(Boolean)) {
+      const escaped = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      street = street
+        .replace(new RegExp(`,?\\s*${escaped}\\s*$`, "i"), "")
+        .replace(/,\s*$/, "")
+        .trim();
+    }
+    return { street, apt: "", city: c, state: "", zip: z };
+  }
+
+  // Legacy fallback for pre-structured extractions (no city/ZIP fields yet).
   const parts = line
     .split(",")
     .map((p) => p.trim())
@@ -176,8 +201,8 @@ export function splitAddressLine(
   // Anything but the canonical three-part shape stays whole. See above.
   if (parts.length !== 3) return { ...EMPTY_ADDRESS, street: line };
 
-  const [street, city, tail] = parts;
-  const zip = ZIP_AT_END.exec(tail)?.[1] ?? "";
+  const [street, cityFallback, tail] = parts;
+  const zipMatch = ZIP_AT_END.exec(tail)?.[1] ?? "";
 
-  return { street, apt: "", city, state: "", zip };
+  return { street, apt: "", city: cityFallback, state: "", zip: zipMatch };
 }

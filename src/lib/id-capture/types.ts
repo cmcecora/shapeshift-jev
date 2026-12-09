@@ -61,16 +61,19 @@ export type DocKind = "drivers_license" | "insurance_card" | "doctors_script";
 /** Model-emitted classification; "unrecognized" is rejected at code level. */
 export type DocumentTypeVerdict = DocKind | "unrecognized";
 
-/** The 8-field patient schema the wizard's `state.extracted` renders. */
+/** The 11-field patient schema the wizard's `state.extracted` renders. */
 export interface ExtractedIdFields {
   firstName: string | null;
   lastName: string | null;
   sex: string | null;
   dob: string | null;
   address: string | null;
+  city: string | null;
   state: string | null;
+  zip: string | null;
   insCompany: string | null;
   insMemberId: string | null;
+  insGroupNumber: string | null;
 }
 
 export type FieldName = keyof ExtractedIdFields;

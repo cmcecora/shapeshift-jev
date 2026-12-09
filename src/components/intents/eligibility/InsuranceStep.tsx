@@ -93,6 +93,7 @@ function CaptureView({ form }: { form: InsuranceForm }) {
     }
     form.setHolder([f.firstName, f.lastName].filter(Boolean).join(" ").trim());
     form.setMemberId(f.insMemberId);
+    form.setGroup(f.insGroupNumber);
   };
 
   return (

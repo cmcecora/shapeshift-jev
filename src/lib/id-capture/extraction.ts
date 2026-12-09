@@ -42,7 +42,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 // shapeshift-jev port: this repo has no shared model-constants module, so the
 // pinned extraction model lives here (was `TIER2_MODEL` in body-part-dir's
 // src/lib/content/model-constants.ts — same value, D-05).
-const TIER2_MODEL = "claude-sonnet-4-5-20250829";
+const TIER2_MODEL = "claude-sonnet-5-5";
 
 import { markExtractionComplete } from "./handoff";
 import { prepareImageForVision } from "./heic";
@@ -74,8 +74,8 @@ export const EXTRACTION_SYSTEM_PROMPT = `You extract structured identity data fr
 
 Document-type gate: if the images are not a driver's license or insurance card, set documentType to "unrecognized" and leave every field null. The gate applies ONLY to the driver's license and insurance card images. A supplementary doctor's script image, when present, is never part of the gate and no fields are extracted from it.
 
-Fields: firstName, lastName, sex (M or F), dob (YYYY-MM-DD), address (full street address), state (2-letter US state abbreviation, e.g. NY), insCompany, insMemberId.
-If a field is not present or cannot be read, omit it rather than guessing — emit null for that field.
+Fields: firstName, lastName, sex (M or F), dob (YYYY-MM-DD), address (street address only), city, state (2-letter US state abbreviation, e.g. NY), zip (5-digit ZIP code), insCompany, insMemberId, insGroupNumber (group or policy number).
+If a field is not present or cannot be read, omit it rather than guessing — emit null for that field. For city, zip and insGroupNumber emit an empty string when unreadable.
 Be precise and extract exactly what is written on the document.
 
 Confidence: report a confidence score from 0.0 (illegible) to 1.0 (certain) for every field in the confidence object. Use 0.0 for any field you could not read.
@@ -130,6 +130,21 @@ export const EXTRACTION_OUTPUT_SCHEMA: Record<string, unknown> = {
       type: ["string", "null"],
       description: "Insurance member ID, or null if unreadable",
     },
+    // Required-string fields (not null-unions): each null-union doubles the
+    // compiled grammar's state space and the schema is already at the API's
+    // budget, so these use "" for unreadable instead of null.
+    city: {
+      type: "string",
+      description: "City from the address, or empty string if unreadable",
+    },
+    zip: {
+      type: "string",
+      description: "5-digit ZIP code, or empty string if unreadable",
+    },
+    insGroupNumber: {
+      type: "string",
+      description: "Insurance group or policy number, or empty string if unreadable",
+    },
     confidence: {
       type: "object",
       additionalProperties: false,
@@ -153,6 +168,9 @@ export const EXTRACTION_OUTPUT_SCHEMA: Record<string, unknown> = {
         "state",
         "insCompany",
         "insMemberId",
+        "city",
+        "zip",
+        "insGroupNumber",
       ],
       properties: {
         firstName: { type: "number" },
@@ -163,10 +181,13 @@ export const EXTRACTION_OUTPUT_SCHEMA: Record<string, unknown> = {
         state: { type: "number" },
         insCompany: { type: "number" },
         insMemberId: { type: "number" },
+        city: { type: "number" },
+        zip: { type: "number" },
+        insGroupNumber: { type: "number" },
       },
     },
   },
-  required: ["documentType", "confidence"],
+  required: ["documentType", "city", "zip", "insGroupNumber", "confidence"],
 };
 
 /** Fields whose confidence is below this (or missing) get flagged (EXTR-04). */
@@ -178,9 +199,12 @@ const FIELD_NAMES: FieldName[] = [
   "sex",
   "dob",
   "address",
+  "city",
   "state",
+  "zip",
   "insCompany",
   "insMemberId",
+  "insGroupNumber",
 ];
 
 const ERROR_MESSAGES: Record<ExtractionErrorCode, string> = {
