@@ -152,7 +152,7 @@ function ManualView({
         className="grid grid-cols-3 gap-2 sm:grid-cols-4"
       >
         {CARRIER_TILES.map((c, i) => (
-          <FlowItem key={c.id} className="min-w-0">
+          <FlowItem key={c.id} className="min-w-0 *:size-full">
             <CarrierTile
               carrier={c}
               selected={c.id === form.carrier?.id}
