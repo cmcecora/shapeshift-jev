@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence } from "motion/react";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checkEligibility, DEFAULT_TESTS, DEMO_UPLOAD_ID, type EligibilityInput, type EligibilityResult } from "@/lib/eligibility";
 import { spring } from "@/lib/motion";
@@ -111,6 +112,11 @@ export function EligibilityCard({ data, interactive }: CardProps<EligibilityData
 
   const back = interactive ? backOf(shown, selfPayOnly) : null;
 
+  const router = useRouter();
+  // ponytail: destination stub — task: split by auth (logged-out -> blood
+  // test landing, existing user -> new-booking) once an auth signal exists.
+  const finish = () => router.push("/book-telehealth");
+
   return (
     <FlowFocus.Provider value={flowFocus}>
       <fieldset disabled={!interactive} className="flex min-w-0 flex-col gap-4">
@@ -149,6 +155,7 @@ export function EligibilityCard({ data, interactive }: CardProps<EligibilityData
                 tests={tests}
                 memberId={submitted?.input.memberId ?? ""}
                 carrier={carrier}
+                onNext={finish}
               />
             )}
           </AnimatePresence>

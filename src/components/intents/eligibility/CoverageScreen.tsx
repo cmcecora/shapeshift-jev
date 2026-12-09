@@ -6,7 +6,7 @@ import { estimateTests, maskMemberId, type EligibilityResult, type EligibilitySt
 import { spring, tween } from "@/lib/motion";
 import { formatDollars } from "@/lib/prices";
 import { cn } from "@/lib/utils";
-import { FlowItem, FlowScreen } from "../shared";
+import { FlowItem, FlowScreen, NextPill } from "../shared";
 import { CarrierMark } from "./CarrierTile";
 
 const LF = "#4a2d9c";
@@ -16,6 +16,8 @@ export type CoverageScreenProps = {
   result: EligibilityResult | null;
   selfPayOnly: boolean;
   uploadDemo: boolean;
+  /** Final Next: leaves the card for the booking flow. */
+  onNext: () => void;
   tests: string[];
   memberId: string;
   /** null on the upload path, where the card isn't read. */
@@ -90,7 +92,7 @@ function PriceRow({ row, insured, cols }: { row: TestEstimate; insured: boolean;
   );
 }
 
-export function CoverageScreen({ result, selfPayOnly, uploadDemo, tests, memberId, carrier }: CoverageScreenProps) {
+export function CoverageScreen({ result, selfPayOnly, uploadDemo, tests, memberId, carrier, onNext }: CoverageScreenProps) {
   const plan = selfPayOnly ? null : result;
   const insured = plan !== null;
   const rows = estimateTests(plan, tests);
@@ -151,6 +153,10 @@ export function CoverageScreen({ result, selfPayOnly, uploadDemo, tests, memberI
           ? "Typical self-pay prices at national direct-to-consumer labs. Estimates only; the exact price shows at checkout."
           : "Simulated check. Insurance prices are estimates from Medicare rates. Lipid panel and A1c are treated as preventive."}
         {uploadDemo && " Demo: card photos aren't read."}
+      </FlowItem>
+
+      <FlowItem className="flex justify-end">
+        <NextPill onNext={onNext}>Next</NextPill>
       </FlowItem>
     </FlowScreen>
   );

@@ -174,11 +174,13 @@ export function ContinueButton({
   onClick,
   hint,
   children = "Continue",
+  dark,
 }: {
   disabled: boolean;
   onClick: () => void;
   hint: string;
   children?: ReactNode;
+  dark?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -187,7 +189,7 @@ export function ContinueButton({
         disabled={disabled}
         onClick={onClick}
         className="h-12 rounded-full text-[16px] font-medium text-white transition-opacity disabled:opacity-50"
-        style={{ background: LF }}
+        style={{ background: dark ? "#111111" : LF }}
       >
         {children}
       </button>

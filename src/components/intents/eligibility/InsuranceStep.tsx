@@ -278,6 +278,7 @@ function ManualView({
       </FlowItem>
       <FlowItem>
         <ContinueButton
+          dark
           disabled={!canContinueManual(form)}
           onClick={onContinue}
           hint="Choose your insurer and add your name and member ID"
