@@ -1,8 +1,132 @@
 "use client";
 
-import { Field } from "../shared";
+import { AnimatePresence } from "motion/react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { checkEligibility, DEFAULT_TESTS, DEMO_UPLOAD_ID, type EligibilityInput, type EligibilityResult } from "@/lib/eligibility";
+import type { EligibilityData } from "@/lib/parse/eligibility";
+import { Steps } from "../shared";
+import type { CardProps } from "../types";
+import { CheckingScreen } from "./CheckingScreen";
+import { CoverageScreen } from "./CoverageScreen";
+import { backOf, canContinueManual, inputKey, manualInput, nextOf, type Screen, STEP_NAMES, stepOf } from "./flow";
+import { InsuranceStep, useInsuranceForm } from "./InsuranceStep";
+import { CoveredScreen, LabsScreen, StatScreen, StoriesScreen } from "./Interstitials";
 
-/** Stub: the screens land in later tasks, and take `CardProps<EligibilityData>` then. */
-export function EligibilityCard() {
-  return <Field index={0}>Eligibility check</Field>;
+/** The 13 photos the in-between screens show. Fetched during the check so they are cached when those screens open. */
+const IMAGES = [
+  "hero-draw",
+  "tube-cbc",
+  "tube-lipid",
+  "tube-a1c",
+  "tube-tsh",
+  "person-priya",
+  "person-marcus",
+  "person-dana",
+  "person-leo",
+  "lab-storefront",
+  "lab-kit",
+  "lab-chair",
+  "lab-waiting",
+].map((name) => `/eligibility/${name}.jpg`);
+
+/** What the last Continue sent to the check, and what came back. Name and member ID live only here, in component state. */
+type Submitted = { input: EligibilityInput; res: EligibilityResult; upload: boolean };
+
+/**
+ * Simulated insurance eligibility: a screen state machine (insurance, checking, stat, covered, stories,
+ * labs, coverage) like PaymentCard's steps. Nothing is sent anywhere.
+ */
+export function EligibilityCard({ data, interactive }: CardProps<EligibilityData>) {
+  const form = useInsuranceForm(data);
+  const [screen, setScreen] = useState<Screen>("insurance");
+  const [submitted, setSubmitted] = useState<Submitted | null>(null);
+  const [selfPayOnly, setSelfPayOnly] = useState(false);
+  // Navigation is ignored from the moment it starts until the old screen has left.
+  const busy = useRef(false);
+
+  // The ghost preview only ever shows the first screen.
+  const shown = interactive ? screen : "insurance";
+  const tests = useMemo(() => (data.tests.length ? data.tests : [...DEFAULT_TESTS]), [data.tests]);
+  const result = submitted?.res.status === "active" ? submitted.res : null;
+  const uploadDemo = submitted?.upload ?? false;
+  const carrier = submitted?.input.carrier ?? null;
+
+  // A failed check is explained until the carrier or ID changes. (The upload path's demo plan always passes.)
+  const error =
+    submitted && submitted.res.status !== "active" && inputKey(submitted.input) === inputKey(manualInput(form))
+      ? submitted.res.status
+      : null;
+
+  const go = (next: Screen) => {
+    if (busy.current || next === screen) return;
+    busy.current = true;
+    setScreen(next);
+  };
+
+  const submit = () => {
+    if (busy.current) return;
+    const upload = form.view === "upload";
+    if (!upload && !canContinueManual(form)) return;
+    const input: EligibilityInput = upload ? { carrier: null, memberId: DEMO_UPLOAD_ID, holder: "" } : manualInput(form);
+    setSubmitted({ input, res: checkEligibility(input), upload });
+    setSelfPayOnly(false);
+    go("checking");
+  };
+
+  const selfPay = () => {
+    if (busy.current) return;
+    setSelfPayOnly(true);
+    go("coverage");
+  };
+
+  // Warm the photos while the check runs.
+  useEffect(() => {
+    if (shown !== "checking") return;
+    for (const src of IMAGES) {
+      const img = new window.Image();
+      img.src = src;
+    }
+  }, [shown]);
+
+  const back = interactive ? backOf(shown, selfPayOnly) : null;
+
+  return (
+    <fieldset disabled={!interactive} className="flex min-w-0 flex-col gap-4">
+      <Steps names={STEP_NAMES} step={stepOf(shown)} onBack={back && (() => go(back))} />
+
+      <AnimatePresence
+        mode="wait"
+        initial={false}
+        onExitComplete={() => {
+          busy.current = false;
+        }}
+      >
+        {shown === "insurance" && <InsuranceStep key="insurance" form={form} error={error} onSelfPay={selfPay} onContinue={submit} />}
+        {shown === "checking" && submitted && (
+          <CheckingScreen
+            key="checking"
+            carrierName={submitted.input.carrier?.name ?? "your plan"}
+            carrier={submitted.input.carrier}
+            waitMs={submitted.res.waitMs}
+            onDone={() => go(submitted.res.status === "active" ? "stat" : "insurance")}
+          />
+        )}
+        {shown === "stat" && result && <StatScreen key="stat" result={result} uploadDemo={uploadDemo} onNext={() => go(nextOf("stat"))} />}
+        {shown === "covered" && <CoveredScreen key="covered" tests={tests} onNext={() => go(nextOf("covered"))} />}
+        {shown === "stories" && <StoriesScreen key="stories" onNext={() => go(nextOf("stories"))} />}
+        {shown === "labs" && <LabsScreen key="labs" onNext={() => go(nextOf("labs"))} />}
+        {shown === "coverage" && (
+          <CoverageScreen
+            key="coverage"
+            result={selfPayOnly ? null : result}
+            selfPayOnly={selfPayOnly}
+            uploadDemo={uploadDemo}
+            tests={tests}
+            memberId={submitted?.input.memberId ?? ""}
+            carrier={carrier}
+          />
+        )}
+      </AnimatePresence>
+    </fieldset>
+  );
 }
