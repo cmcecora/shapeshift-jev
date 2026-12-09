@@ -55,7 +55,7 @@ export const canContinueManual = (f: ManualForm) => Boolean(carrierFor(f.carrier
 
 export const manualInput = (f: ManualForm): EligibilityInput => ({
   carrier: carrierFor(f.carrier, f.other),
-  memberId: f.memberId.trim(),
+  memberId: f.memberId.trim().toUpperCase(),
   holder: f.holder.trim(),
 });
 

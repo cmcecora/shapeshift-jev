@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { checkEligibility, DEFAULT_TESTS, DEMO_UPLOAD_ID, type EligibilityInput, type EligibilityResult } from "@/lib/eligibility";
 import { spring } from "@/lib/motion";
 import type { EligibilityData } from "@/lib/parse/eligibility";
-import { AutoHeight, Steps } from "../shared";
+import { AutoHeight, FlowFocus, Steps } from "../shared";
 import type { CardProps } from "../types";
 import { CheckingScreen } from "./CheckingScreen";
 import { CoverageScreen } from "./CoverageScreen";
@@ -38,7 +38,26 @@ type Submitted = { input: EligibilityInput; res: EligibilityResult; upload: bool
  * labs, coverage) like PaymentCard's steps. Nothing is sent anywhere.
  */
 export function EligibilityCard({ data, interactive }: CardProps<EligibilityData>) {
-  const form = useInsuranceForm(data);
+  const formState = useInsuranceForm(data);
+  // After any screen or view change, the new screen takes keyboard focus (see FlowFocus).
+  const focusNext = useRef(false);
+  const flowFocus = useMemo(
+    () => ({
+      claim: () => {
+        const due = focusNext.current;
+        focusNext.current = false;
+        return due;
+      },
+    }),
+    [],
+  );
+  const form = {
+    ...formState,
+    setView: (v: Parameters<typeof formState.setView>[0]) => {
+      focusNext.current = true;
+      formState.setView(v);
+    },
+  };
   const [screen, setScreen] = useState<Screen>("insurance");
   const [submitted, setSubmitted] = useState<Submitted | null>(null);
   const [selfPayOnly, setSelfPayOnly] = useState(false);
@@ -54,13 +73,14 @@ export function EligibilityCard({ data, interactive }: CardProps<EligibilityData
 
   // A failed check is explained until the carrier or ID changes. (The upload path's demo plan always passes.)
   const error =
-    submitted && submitted.res.status !== "active" && inputKey(submitted.input) === inputKey(manualInput(form))
+    submitted && submitted.res.status !== "active" && inputKey(submitted.input) === inputKey(manualInput(formState))
       ? submitted.res.status
       : null;
 
   const go = (next: Screen) => {
     if (busy.current || next === screen) return;
     busy.current = true;
+    focusNext.current = true;
     setScreen(next);
   };
 
@@ -92,46 +112,48 @@ export function EligibilityCard({ data, interactive }: CardProps<EligibilityData
   const back = interactive ? backOf(shown, selfPayOnly) : null;
 
   return (
-    <fieldset disabled={!interactive} className="flex min-w-0 flex-col gap-4">
-      <Steps names={STEP_NAMES} step={stepOf(shown)} onBack={back && (() => go(back))} />
+    <FlowFocus.Provider value={flowFocus}>
+      <fieldset disabled={!interactive} className="flex min-w-0 flex-col gap-4">
+        <Steps names={STEP_NAMES} step={stepOf(shown)} onBack={back && (() => go(back))} />
 
-      <AutoHeight transition={spring.morphHalf}>
-        <AnimatePresence
-          mode="wait"
-          initial={false}
-          onExitComplete={() => {
-            busy.current = false;
-          }}
-        >
-          {shown === "insurance" && <InsuranceStep key="insurance" form={form} error={error} onSelfPay={selfPay} onContinue={submit} />}
-          {shown === "checking" && submitted && (
-            <CheckingScreen
-              key="checking"
-              carrierName={submitted.input.carrier?.name ?? "your plan"}
-              carrier={submitted.input.carrier}
-              waitMs={submitted.res.waitMs}
-              onDone={() => go(submitted.res.status === "active" ? "stat" : "insurance")}
-            />
-          )}
-          {shown === "stat" && result && (
-            <StatScreen key="stat" result={result} uploadDemo={uploadDemo} onNext={() => go(nextOf("stat"))} />
-          )}
-          {shown === "covered" && <CoveredScreen key="covered" tests={tests} onNext={() => go(nextOf("covered"))} />}
-          {shown === "stories" && <StoriesScreen key="stories" onNext={() => go(nextOf("stories"))} />}
-          {shown === "labs" && <LabsScreen key="labs" onNext={() => go(nextOf("labs"))} />}
-          {shown === "coverage" && (
-            <CoverageScreen
-              key="coverage"
-              result={selfPayOnly ? null : result}
-              selfPayOnly={selfPayOnly}
-              uploadDemo={uploadDemo}
-              tests={tests}
-              memberId={submitted?.input.memberId ?? ""}
-              carrier={carrier}
-            />
-          )}
-        </AnimatePresence>
-      </AutoHeight>
-    </fieldset>
+        <AutoHeight transition={spring.morphHalf}>
+          <AnimatePresence
+            mode="wait"
+            initial={false}
+            onExitComplete={() => {
+              busy.current = false;
+            }}
+          >
+            {shown === "insurance" && <InsuranceStep key="insurance" form={form} error={error} onSelfPay={selfPay} onContinue={submit} />}
+            {shown === "checking" && submitted && (
+              <CheckingScreen
+                key="checking"
+                carrierName={submitted.input.carrier?.name ?? "your plan"}
+                carrier={submitted.input.carrier}
+                waitMs={submitted.res.waitMs}
+                onDone={() => go(submitted.res.status === "active" ? "stat" : "insurance")}
+              />
+            )}
+            {shown === "stat" && result && (
+              <StatScreen key="stat" result={result} uploadDemo={uploadDemo} onNext={() => go(nextOf("stat"))} />
+            )}
+            {shown === "covered" && <CoveredScreen key="covered" tests={tests} onNext={() => go(nextOf("covered"))} />}
+            {shown === "stories" && <StoriesScreen key="stories" onNext={() => go(nextOf("stories"))} />}
+            {shown === "labs" && <LabsScreen key="labs" onNext={() => go(nextOf("labs"))} />}
+            {shown === "coverage" && (
+              <CoverageScreen
+                key="coverage"
+                result={selfPayOnly ? null : result}
+                selfPayOnly={selfPayOnly}
+                uploadDemo={uploadDemo}
+                tests={tests}
+                memberId={submitted?.input.memberId ?? ""}
+                carrier={carrier}
+              />
+            )}
+          </AnimatePresence>
+        </AutoHeight>
+      </fieldset>
+    </FlowFocus.Provider>
   );
 }

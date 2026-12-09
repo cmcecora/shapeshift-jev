@@ -106,6 +106,10 @@ describe("manual form", () => {
     });
   });
 
+  test("the member ID is uppercased at check time, not while typing", () => {
+    expect(manualInput({ ...form, memberId: "w2847 19302" }).memberId).toBe("W2847 19302");
+  });
+
   test("the input key changes when the carrier or the ID does", () => {
     const base = inputKey(manualInput(form));
     expect(inputKey(manualInput({ ...form, holder: "Someone else" }))).toBe(base);

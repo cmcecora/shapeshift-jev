@@ -76,7 +76,7 @@ export function checkEligibility({ carrier, memberId }: EligibilityInput): Eligi
   const total = kind === "tricare" ? [150, 300][h % 2] : [500, 1000, 1500, 2500, 3000][(h >>> 3) % 5];
   const met = Math.round((total * ((h >>> 6) % 11)) / 10);
   const max = Math.max(total, [3000, 5000, 7500, 9200][(h >>> 9) % 4]);
-  const planName = kind === "tricare" ? "TRICARE Select" : `${carrierName} ${["PPO", "HMO", "EPO"][h % 3]}`;
+  const planName = kind === "tricare" ? "TRICARE Select" : carrier ? `${carrierName} ${["PPO", "HMO", "EPO"][h % 3]}` : "Demo plan";
   return {
     ...base,
     status,

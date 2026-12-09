@@ -45,10 +45,10 @@ function CoverageBar({ name, met, total }: { name: string; met: number; total: n
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">{name}</span>
+        <span className="text-muted-foreground text-[13px] leading-[18px] font-medium">{name}</span>
         <span className="text-[14px] leading-5 font-semibold tabular-nums">{formatDollars(Math.max(0, total - met))} left</span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-secondary" aria-hidden>
+      <div className="bg-secondary h-2 overflow-hidden rounded-full" aria-hidden>
         <motion.div
           className="h-full origin-left"
           style={{ backgroundColor: LF }}
@@ -57,7 +57,7 @@ function CoverageBar({ name, met, total }: { name: string; met: number; total: n
           transition={reduce ? tween.fade : { ...spring.settleHalf, delay: 0.4 }}
         />
       </div>
-      <span className="text-[12px] leading-4 text-muted-foreground tabular-nums">
+      <span className="text-muted-foreground text-[12px] leading-4 tabular-nums">
         {formatDollars(met)} of {formatDollars(total)} met
       </span>
     </div>
@@ -65,7 +65,7 @@ function CoverageBar({ name, met, total }: { name: string; met: number; total: n
 }
 
 function Cheaper() {
-  return <span className="rounded-full bg-positive/10 px-1.5 text-[11px] leading-4 font-medium text-[#1f7a33]">Cheaper</span>;
+  return <span className="bg-positive/10 rounded-full px-1.5 text-[11px] leading-4 font-medium text-[#1f7a33]">Cheaper</span>;
 }
 
 function PriceRow({ row, insured, cols }: { row: TestEstimate; insured: boolean; cols: string }) {
@@ -111,7 +111,7 @@ export function CoverageScreen({ result, selfPayOnly, uploadDemo, tests, memberI
             <CarrierMark carrier={carrier} className="w-16 shrink-0" />
             <div className="flex min-w-0 flex-col">
               <span className="truncate text-[16px] leading-6 font-semibold">{plan.planName}</span>
-              {maskedId && <span className="font-mono text-[13px] leading-[18px] text-muted-foreground">{maskedId}</span>}
+              {maskedId && <span className="text-muted-foreground font-mono text-[13px] leading-[18px]">{maskedId}</span>}
             </div>
           </div>
         )}
@@ -121,7 +121,7 @@ export function CoverageScreen({ result, selfPayOnly, uploadDemo, tests, memberI
         <FlowItem className="flex flex-col gap-3">
           {showBars && plan.deductible && <CoverageBar name="Deductible" met={plan.deductible.met} total={plan.deductible.total} />}
           {showBars && plan.outOfPocket && <CoverageBar name="Out-of-pocket" met={plan.outOfPocket.met} total={plan.outOfPocket.max} />}
-          <p className="text-[14px] leading-5 font-medium text-ink-2">
+          <p className="text-ink-2 text-[14px] leading-5 font-medium">
             {plan.labsFree ? "$0 for covered lab tests" : `You pay ${Math.round(plan.labCoinsurance * 100)}% after your deductible`}
           </p>
         </FlowItem>
@@ -129,7 +129,7 @@ export function CoverageScreen({ result, selfPayOnly, uploadDemo, tests, memberI
 
       <div role="table" aria-label="Test prices" className="flex flex-col">
         <FlowItem>
-          <div role="row" className={cn("text-[12px] leading-4 font-medium text-muted-foreground grid items-end gap-x-2 pb-1.5", cols)}>
+          <div role="row" className={cn("text-muted-foreground grid items-end gap-x-2 pb-1.5 text-[12px] leading-4 font-medium", cols)}>
             <span role="columnheader">Test</span>
             {insured && (
               <span role="columnheader" className="text-right">
@@ -146,8 +146,10 @@ export function CoverageScreen({ result, selfPayOnly, uploadDemo, tests, memberI
         ))}
       </div>
 
-      <FlowItem className="text-[12px] leading-4 text-muted-foreground">
-        Simulated check. Insurance prices are estimates from Medicare rates. Lipid panel and A1c are treated as preventive.
+      <FlowItem className="text-muted-foreground text-[12px] leading-4">
+        {selfPayOnly
+          ? "Typical self-pay prices at national direct-to-consumer labs. Estimates only; the exact price shows at checkout."
+          : "Simulated check. Insurance prices are estimates from Medicare rates. Lipid panel and A1c are treated as preventive."}
         {uploadDemo && " Demo: card photos aren't read."}
       </FlowItem>
     </FlowScreen>

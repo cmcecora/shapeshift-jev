@@ -467,7 +467,7 @@ describe("eligibility", () => {
     expect(d.tests).toEqual(["Lipid panel"]);
   });
   test("nothing to read", () => {
-    expect(parseEligibility("insurance eligibility")).toEqual({ carrier: null, memberId: null, holder: null, tests: [] });
+    expect(parseEligibility("insurance eligibility")).toEqual({ carrier: null, otherCarrier: null, memberId: null, holder: null, tests: [] });
   });
   test("Anthem tile and a long numeric ID", () => {
     const d = parseEligibility("anthem eligibility 123456789");
@@ -483,5 +483,18 @@ describe("eligibility", () => {
   test("a short word before a ZIP is not an ID", () => {
     expect(parseEligibility("check eligibility in 10016").memberId).toBeNull();
     expect(parseEligibility("am I covered for a cbc 10016").memberId).toBeNull();
+  });
+  test("a ZIP after the ID isn't glued onto it", () => {
+    expect(parseEligibility("eligibility W2847 19302 10016").memberId).toBe("W2847 19302");
+  });
+  test("imaging isn't a lab test for this card", () => {
+    expect(parseEligibility("am I covered for an MRI").tests).toEqual([]);
+    expect(parseEligibility("am I covered for an mri and a cbc").tests).toEqual(["Complete blood count (CBC)"]);
+  });
+  test("an insurer without a tile falls back to the Insurance card's list", () => {
+    const d = parseEligibility("oxford eligibility");
+    expect(d.carrier).toBeNull();
+    expect(d.otherCarrier).toBe("Oxford");
+    expect(parseEligibility("aetna eligibility").otherCarrier).toBeNull();
   });
 });

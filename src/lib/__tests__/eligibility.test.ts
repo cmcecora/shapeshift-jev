@@ -59,6 +59,7 @@ describe("checkEligibility", () => {
     const r = checkEligibility({ carrier: null, memberId: DEMO_UPLOAD_ID, holder: "" });
     expect(r.status).toBe("active");
     expect(r.carrierName).toBe("Your plan");
+    expect(r.planName).toBe("Demo plan");
   });
 
   test("commercial values stay in their ranges", () => {

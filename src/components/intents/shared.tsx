@@ -41,7 +41,7 @@ export function Placeholder({ children, insert, className }: { children: ReactNo
         onClick={() => draft.append(insert)}
         className={cn(
           placeholderClass,
-          "transition-[border-color,color,scale] duration-150 ease-out hover:border-muted-foreground hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.96]",
+          "hover:border-muted-foreground hover:text-ink-2 focus-visible:outline-ring transition-[border-color,color,scale] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.96]",
           className,
         )}
       >
@@ -60,19 +60,16 @@ export function Placeholder({ children, insert, className }: { children: ReactNo
 
 /** A missing value with nothing to click: plain muted text, not a control. */
 export function Missing({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn("text-[15px] leading-[22px] text-muted-foreground", className)}>{children}</span>;
+  return <span className={cn("text-muted-foreground text-[15px] leading-[22px]", className)}>{children}</span>;
 }
 
 /** A soft chip for a filled field (date, time, person…). */
 export function Chip({ icon: Icon, children, className }: { icon?: LucideIcon; children: ReactNode; className?: string }) {
   return (
     <span
-      className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-full bg-secondary px-2.5 text-[13px] font-medium text-ink-2",
-        className,
-      )}
+      className={cn("bg-secondary text-ink-2 inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium", className)}
     >
-      {Icon && <Icon className="size-3.5 text-muted-foreground" aria-hidden />}
+      {Icon && <Icon className="text-muted-foreground size-3.5" aria-hidden />}
       {children}
     </span>
   );
@@ -95,15 +92,7 @@ export function Field({ index = 0, children, className }: { index?: number; chil
 }
 
 /** A number that springs between values, with tabular figures so widths never jitter. */
-export function AnimatedNumber({
-  value,
-  format,
-  className,
-}: {
-  value: number;
-  format: (n: number) => string;
-  className?: string;
-}) {
+export function AnimatedNumber({ value, format, className }: { value: number; format: (n: number) => string; className?: string }) {
   const reduce = useReducedMotion();
   const mv = useSpring(value, spring.number);
   const text = useTransform(mv, (n) => format(n));
@@ -115,7 +104,15 @@ export function AnimatedNumber({
 }
 
 /** Contextual icon swap: opacity, scale 0.25→1 and blur 4px→0 (better-ui). */
-export function IconSwap({ icon: Icon, className, iconClassName = "size-4" }: { icon: LucideIcon; className?: string; iconClassName?: string }) {
+export function IconSwap({
+  icon: Icon,
+  className,
+  iconClassName = "size-4",
+}: {
+  icon: LucideIcon;
+  className?: string;
+  iconClassName?: string;
+}) {
   const reduce = useReducedMotion();
   return (
     <span className={cn("relative inline-grid place-items-center", className)}>
@@ -140,7 +137,7 @@ export function HeroNumber({ children, className }: { children: ReactNode; class
 }
 
 export function Meta({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("text-[13px] leading-[18px] font-medium text-muted-foreground", className)}>{children}</div>;
+  return <div className={cn("text-muted-foreground text-[13px] leading-[18px] font-medium", className)}>{children}</div>;
 }
 
 /** N-step progress, styled like LabFinder's checkout tabs. */
@@ -222,12 +219,34 @@ const flowScreenReduced: Variants = {
  */
 export function FlowScreen({ children, className }: { children: ReactNode; className?: string }) {
   const reduce = useReducedMotion();
+  const flowFocus = useContext(FlowFocus);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!flowFocus?.claim()) return;
+    // Only when focus was lost with the old screen: never take it from the main input or another control.
+    if (document.activeElement === null || document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+  }, [flowFocus]);
   return (
-    <motion.div variants={reduce ? flowScreenReduced : flowScreen} initial="hidden" animate="show" exit="exit" className={className}>
+    <motion.div
+      ref={ref}
+      tabIndex={-1}
+      variants={reduce ? flowScreenReduced : flowScreen}
+      initial="hidden"
+      animate="show"
+      exit="exit"
+      className={cn("outline-none", className)}
+    >
       {children}
     </motion.div>
   );
 }
+
+/**
+ * A card that swaps screens marks each navigation; `claim()` returns true once per mark. The next
+ * FlowScreen to mount claims it and takes keyboard focus, so focus never falls to <body> when the
+ * pressed button unmounts with the old screen.
+ */
+export const FlowFocus = createContext<{ claim: () => boolean } | null>(null);
 
 // Room for focus rings at the clipped edges: the box is this much larger than its content on every side.
 const AUTO_HEIGHT_PAD = 4;

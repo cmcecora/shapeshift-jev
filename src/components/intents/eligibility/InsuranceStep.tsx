@@ -30,7 +30,7 @@ export function useInsuranceForm(data: EligibilityData) {
   const [carrier, setCarrier] = useSeeded<Carrier | null>(data.carrier);
   const [holder, setHolder] = useSeeded(data.holder ?? "");
   const [memberId, setMemberId] = useSeeded(data.memberId ?? "");
-  const [other, setOther] = useState("");
+  const [other, setOther] = useSeeded(data.otherCarrier ?? "");
   const [group, setGroup] = useState("");
   return { view, setView, carrier, setCarrier, other, setOther, holder, setHolder, memberId, setMemberId, group, setGroup };
 }
@@ -197,7 +197,7 @@ function ManualView({
           <Labeled text="Member ID">
             <Input
               value={form.memberId}
-              onChange={(e) => form.setMemberId(e.target.value.toUpperCase())}
+              onChange={(e) => form.setMemberId(e.target.value)}
               placeholder="On the front of your card"
               autoComplete="off"
               spellCheck={false}
@@ -207,7 +207,7 @@ function ManualView({
           <Labeled text="Group number" optional>
             <Input
               value={form.group}
-              onChange={(e) => form.setGroup(e.target.value.toUpperCase())}
+              onChange={(e) => form.setGroup(e.target.value)}
               placeholder="If listed"
               autoComplete="off"
               spellCheck={false}
@@ -215,6 +215,7 @@ function ManualView({
             />
           </Labeled>
         </div>
+        <p className="text-muted-foreground text-[12px] leading-4">Demo: a member ID containing INACTIVE or NOTFOUND shows that result.</p>
       </FlowItem>
 
       {error && (

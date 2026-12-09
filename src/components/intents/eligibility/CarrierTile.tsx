@@ -7,11 +7,6 @@ import { SHOW_LOGOS, type Carrier } from "@/lib/carriers";
 import { cn } from "@/lib/utils";
 
 /**
- * One insurer in the carrier grid. Render inside a `role="radiogroup"` parent.
- * Shows the local official logo where NEXT_PUBLIC_CARRIER_LOGOS=1 and the file loads;
- * otherwise a colored monogram, or a generic icon for government programs (never an official mark).
- */
-/**
  * The carrier's local official logo where NEXT_PUBLIC_CARRIER_LOGOS=1 and the file loads; otherwise a
  * colored monogram, or a generic icon for government programs and the upload demo plan (`carrier` null).
  * `className` sizes the logo box (default: 28px tall, full width).

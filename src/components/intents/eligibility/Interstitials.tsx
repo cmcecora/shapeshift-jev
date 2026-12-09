@@ -3,7 +3,7 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { Check, ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import type { EligibilityResult } from "@/lib/eligibility";
 import { easeOut, spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -254,10 +254,21 @@ function StoryCard({ story, delay }: { story: (typeof STORIES)[number]; delay: n
   );
 }
 
-function Arrow({ dir, disabled, onClick }: { dir: "prev" | "next"; disabled: boolean; onClick: () => void }) {
+function Arrow({
+  dir,
+  disabled,
+  onClick,
+  ref,
+}: {
+  dir: "prev" | "next";
+  disabled: boolean;
+  onClick: () => void;
+  ref?: Ref<HTMLButtonElement>;
+}) {
   const Icon = dir === "prev" ? ChevronLeft : ChevronRight;
   return (
     <button
+      ref={ref}
       type="button"
       aria-label={dir === "prev" ? "Previous story" : "Next story"}
       disabled={disabled}
@@ -293,11 +304,21 @@ export function StoriesScreen({ onNext }: NextOnlyProps) {
   const [idx, setIdx] = useState(0);
   const maxIdx = Math.max(0, STORIES.length - vis);
   const at = Math.min(idx, maxIdx);
+  // A double click must not skip a card: clicks are ignored while the track is moving.
+  const sliding = useRef(false);
+  const prevBtn = useRef<HTMLButtonElement>(null);
+  const nextBtn = useRef<HTMLButtonElement>(null);
   const slide = (to: number) => {
     const next = Math.max(0, Math.min(maxIdx, to));
+    if (sliding.current || next === at) return;
+    sliding.current = !reduce;
     const entering = next + vis - 1;
     setIdx(next);
     setPlayed((p) => (p[entering] === undefined ? { ...p, [entering]: SLIDE_PLAY } : p));
+    // The pressed arrow disables at the end of the row; keep keyboard focus on the other one.
+    const active = document.activeElement;
+    if (next === maxIdx && active === nextBtn.current) requestAnimationFrame(() => prevBtn.current?.focus());
+    if (next === 0 && active === prevBtn.current) requestAnimationFrame(() => nextBtn.current?.focus());
   };
 
   return (
@@ -319,14 +340,17 @@ export function StoriesScreen({ onNext }: NextOnlyProps) {
             initial={false}
             animate={{ x: -at * (CARD_W + GAP) }}
             transition={reduce ? { duration: 0 } : spring.settleHalf}
+            onAnimationComplete={() => {
+              sliding.current = false;
+            }}
           >
             {STORIES.map((story, i) => (
               <StoryCard key={story.img} story={story} delay={played[i]} />
             ))}
           </motion.div>
         </div>
-        <Arrow dir="prev" disabled={at === 0} onClick={() => slide(at - 1)} />
-        <Arrow dir="next" disabled={at === maxIdx} onClick={() => slide(at + 1)} />
+        <Arrow ref={prevBtn} dir="prev" disabled={at === 0} onClick={() => slide(at - 1)} />
+        <Arrow ref={nextBtn} dir="next" disabled={at === maxIdx} onClick={() => slide(at + 1)} />
       </FlowItem>
       <FlowItem>
         <div className="flex justify-center gap-1.5" aria-hidden>
