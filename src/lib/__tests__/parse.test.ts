@@ -135,7 +135,7 @@ describe("color", () => {
   test("gem", () => expect(parseColor("ruby").name).toBe("ruby"));
   test("evocative word when nothing else", () => expect(parseColor("the color of the ocean").name).toBe("ocean"));
   test("plain name still beats evocative", () => expect(parseColor("a warm sunset orange").name).toBe("orange"));
-    test("mood fallback", () => expect(parseColor("something cozy", "warm").source).toBe("mood"));
+  test("mood fallback", () => expect(parseColor("something cozy", "warm").source).toBe("mood"));
   test("nothing", () => expect(parseColor("hmm").hex).toBeNull());
   test("oklch round trip and 5 shades", () => {
     const o = hexToOklch("#3b5bdb")!;
@@ -252,9 +252,11 @@ describe("link", () => {
 });
 
 describe("note", () => {
-  test("single line", () => expect(parseNote("thinking about moving to a smaller place").title).toBe("Thinking about moving to a smaller place"));
+  test("single line", () =>
+    expect(parseNote("thinking about moving to a smaller place").title).toBe("Thinking about moving to a smaller place"));
   test("multi line", () => expect(parseNote("idea\nbuild a thing")).toEqual({ title: "Idea", body: "build a thing" }));
-  test("sentences", () => expect(parseNote("Big day today. Shipped the thing and it went well").body).toBe("Shipped the thing and it went well"));
+  test("sentences", () =>
+    expect(parseNote("Big day today. Shipped the thing and it went well").body).toBe("Shipped the thing and it went well"));
   test("empty", () => expect(parseNote("").title).toBe(""));
   test("trims", () => expect(parseNote("  hello   world ").title).toBe("Hello world"));
 });
@@ -263,10 +265,21 @@ import { parseCountdown } from "@/lib/parse/countdown";
 import { dayShift, formatIn, parseTimezone, wallTimeToInstant } from "@/lib/parse/timezone";
 import { parseRandom, rollRandom } from "@/lib/parse/random";
 import { parseGoal } from "@/lib/parse/goal";
+import { parseAppointment } from "@/lib/parse/appointment";
+import { parseInsurance } from "@/lib/parse/insurance";
+import { parseDocuments } from "@/lib/parse/documents";
+import { parsePrice } from "@/lib/parse/price";
+import { parseEligibility } from "@/lib/parse/eligibility";
+import { medicarePrice } from "@/lib/prices";
+import { TESTS } from "@/lib/parse/appointment";
+import { labfinderUrl, mapQuery, parseFindLab } from "@/lib/parse/findlab";
+import { parseSymptoms, TOPICS } from "@/lib/parse/symptoms";
+import { formatCardNumber, formatExpiry, luhn, parsePayment } from "@/lib/parse/payment";
 
 describe("countdown", () => {
   test("days until christmas", () => expect(parseCountdown("days until christmas", REF)).toMatchObject({ title: "Christmas", days: 94 }));
-  test("holiday already passed rolls to next year", () => expect(parseCountdown("halloween", new Date(2026, 10, 5)).date?.getFullYear()).toBe(2027));
+  test("holiday already passed rolls to next year", () =>
+    expect(parseCountdown("halloween", new Date(2026, 10, 5)).date?.getFullYear()).toBe(2027));
   test("dated event", () => {
     const c = parseCountdown("how many days till my birthday on dec 12", REF);
     expect(c.days).toBe(81);
@@ -304,7 +317,8 @@ describe("random", () => {
   test("a die", () => expect(parseRandom("roll a die")).toEqual({ kind: "dice", count: 1, sides: 6 }));
   test("coin", () => expect(parseRandom("flip a coin")).toEqual({ kind: "coin" }));
   test("range", () => expect(parseRandom("random number 1-100")).toEqual({ kind: "number", min: 1, max: 100 }));
-  test("pick", () => expect(parseRandom("pick one: tacos, sushi or pizza")).toEqual({ kind: "pick", options: ["Tacos", "Sushi", "Pizza"] }));
+  test("pick", () =>
+    expect(parseRandom("pick one: tacos, sushi or pizza")).toEqual({ kind: "pick", options: ["Tacos", "Sushi", "Pizza"] }));
   test("rolls stay in range", () => {
     const rolls = Array.from({ length: 200 }, () => Number(rollRandom({ kind: "dice", count: 1, sides: 6 })[0]));
     expect(Math.min(...rolls)).toBeGreaterThanOrEqual(1);
@@ -313,9 +327,174 @@ describe("random", () => {
 });
 
 describe("goal", () => {
-  test("read 12 books this year, 4 done", () => expect(parseGoal("read 12 books this year, 4 done")).toMatchObject({ current: 4, target: 12, unit: "books" }));
+  test("read 12 books this year, 4 done", () =>
+    expect(parseGoal("read 12 books this year, 4 done")).toMatchObject({ current: 4, target: 12, unit: "books" }));
   test("x of y", () => expect(parseGoal("4 of 10 workouts")).toMatchObject({ current: 4, target: 10 }));
   test("slash", () => expect(parseGoal("pages 120/300")).toMatchObject({ current: 120, target: 300 }));
   test("money with k", () => expect(parseGoal("save 50k for a trip, saved 12k")).toMatchObject({ current: 12000, target: 50000 }));
   test("no target", () => expect(parseGoal("learn piano").target).toBeNull());
+});
+
+describe("appointment", () => {
+  test("test, day, time, zip", () => {
+    const a = parseAppointment("book a cbc test friday 9am near 10007", REF);
+    expect(a).toMatchObject({ test: "Complete blood count (CBC)", hasTime: true, zip: "10007", fasting: false });
+    expect(a.date?.getDay()).toBe(5);
+  });
+  test("fasting + self pay", () =>
+    expect(parseAppointment("lipid panel tomorrow self pay", REF)).toMatchObject({
+      test: "Lipid panel",
+      fasting: true,
+      payment: "self_pay",
+    }));
+  test("without insurance is self pay", () => expect(parseAppointment("blood work without insurance", REF).payment).toBe("self_pay"));
+  test("insurance + place", () =>
+    expect(parseAppointment("mri in brooklyn with insurance", REF)).toMatchObject({
+      test: "MRI",
+      imaging: true,
+      place: "Brooklyn",
+      payment: "insurance",
+    }));
+  test("unknown test falls back to text", () => expect(parseAppointment("book a strep test", REF).test).toBe("Strep test"));
+  test("company + address + zip", () =>
+    expect(parseAppointment("book cbc at labcorp 139 centre st 10013 friday 9am", REF)).toMatchObject({
+      company: "Labcorp",
+      address: "139 Centre St",
+      zip: "10013",
+    }));
+  test("unknown company after at", () =>
+    expect(parseAppointment("blood test at city diagnostics tomorrow", REF).company).toBe("City Diagnostics"));
+  test("no test yet", () => expect(parseAppointment("book an appointment", REF).test).toBeNull());
+});
+
+describe("payment", () => {
+  test("self pay with amount", () =>
+    expect(parsePayment("self pay $95 for cbc")).toMatchObject({ mode: "self_pay", amount: 95, test: "Complete blood count (CBC)" }));
+  test("pay with insurance", () => expect(parsePayment("pay with my insurance").mode).toBe("insurance"));
+  test("card formatting", () => {
+    expect(formatCardNumber("4242424242424242")).toBe("4242 4242 4242 4242");
+    expect(formatCardNumber("378282246310005")).toBe("3782 822463 10005");
+    expect(formatExpiry("1230")).toBe("12 / 30");
+  });
+  test("luhn", () => {
+    expect(luhn("4242424242424242")).toBe(true);
+    expect(luhn("4242424242424241")).toBe(false);
+  });
+});
+
+describe("insurance", () => {
+  test("carrier + member id + group", () =>
+    expect(parseInsurance("aetna member id w123456789 group 00123")).toMatchObject({
+      carrier: "Aetna",
+      memberId: "W123456789",
+      group: "00123",
+    }));
+  test("bare id", () => expect(parseInsurance("bcbs XYZ987654").memberId).toBe("XYZ987654"));
+  test("holder name", () =>
+    expect(parseInsurance("cigna policy holder jane doe")).toMatchObject({ holder: "Jane Doe", relationship: "other" }));
+  test("spouse", () => expect(parseInsurance("my wife's united healthcare").relationship).toBe("spouse"));
+  test("zip is not an id", () => expect(parseInsurance("insurance 10013").memberId).toBeNull());
+});
+
+describe("documents", () => {
+  test("id only", () => expect(parseDocuments("upload id")).toEqual({ id: true, script: false }));
+  test("script only", () => expect(parseDocuments("upload doctor's order")).toEqual({ id: false, script: true }));
+  test("generic shows both", () => expect(parseDocuments("upload documents")).toEqual({ id: true, script: true }));
+});
+
+describe("symptoms", () => {
+  test("tired → anemia, thyroid, vitamins", () => {
+    const d = parseSymptoms("always tired");
+    expect(d.topics.map((t) => t.id)).toEqual(["fatigue"]);
+    expect(d.tests.map((t) => t.name)).toContain("Thyroid panel");
+  });
+  test("several topics merge without duplicates", () => {
+    const names = parseSymptoms("tired and always cold").tests.map((t) => t.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+  test("emergency", () => expect(parseSymptoms("chest pain and sweating")).toMatchObject({ emergency: true, crisis: false }));
+  test("crisis", () => expect(parseSymptoms("i want to die").crisis).toBe(true));
+  test("every suggested test opens the right booking", () => {
+    for (const t of TOPICS.flatMap((x) => x.tests)) expect(parseAppointment(`book a ${t.name.toLowerCase()}`).test).toBe(t.name);
+  });
+});
+
+describe("find a lab", () => {
+  test("company + zip", () => expect(parseFindLab("labcorp near 10016")).toMatchObject({ company: "Labcorp", zip: "10016", test: null }));
+  test("near me is not a place", () => expect(parseFindLab("lab near me").place).toBeNull());
+  test("test + area + day", () => {
+    const d = parseFindLab("where can i get an mri in brooklyn on saturday");
+    expect(d).toMatchObject({ test: "MRI", imaging: true, place: "Brooklyn", day: "Saturday" });
+    expect(mapQuery(d, "Brooklyn")).toBe("MRI imaging center near Brooklyn open Saturday");
+  });
+  test("labfinder link", () => {
+    expect(labfinderUrl("Labcorp", "10016")).toBe("https://www.labfinder.com/labcompany/labcorp-diagnostics/?zip=10016");
+    expect(labfinderUrl(null, "10016")).toBe("https://www.labfinder.com/");
+  });
+});
+
+describe("price", () => {
+  test("one test", () => {
+    const [t] = parsePrice("how much is a cbc").tests;
+    expect(t.name).toBe("Complete blood count (CBC)");
+    expect(t.range).toEqual([29, 29]);
+    expect(t.medicare).toEqual({ amount: 7.77, codes: ["85025"], note: null });
+  });
+  test("two tests total", () => expect(parsePrice("cbc and a1c price").total).toEqual([64, 68]));
+  test("no self-pay price, Medicare rate instead", () => {
+    const [t] = parsePrice("mri cost").tests;
+    expect(t.range).toBeNull();
+    expect(t.medicare?.amount).toBe(195.4);
+  });
+  test("every catalog test has a Medicare rate", () => {
+    for (const t of TESTS) expect(medicarePrice(t.name), t.name).not.toBeNull();
+  });
+  test("multi-code and multi-unit tests add up", () => {
+    expect(medicarePrice("Thyroid panel")?.amount).toBe(25.82);
+    expect(medicarePrice("Flu test")?.amount).toBe(33.1);
+    expect(medicarePrice("Allergy panel")?.amount).toBe(52.2);
+  });
+  test("Medicare total when self-pay is missing", () => expect(parsePrice("mri and x-ray cost").medicareTotal).toBe(228.47));
+  test("blood work dropped when specific", () =>
+    expect(parsePrice("blood work and lipid panel cost").tests.map((t) => t.name)).toEqual(["Lipid panel"]));
+});
+
+describe("eligibility", () => {
+  test("carrier, space-split member ID and test", () => {
+    const d = parseEligibility("check my aetna eligibility W2847 19302 for a lipid panel");
+    expect(d.carrier?.name).toBe("Aetna");
+    expect(d.memberId).toBe("W2847 19302");
+    expect(d.tests).toEqual(["Lipid panel"]);
+  });
+  test("nothing to read", () => {
+    expect(parseEligibility("insurance eligibility")).toEqual({ carrier: null, otherCarrier: null, memberId: null, holder: null, tests: [] });
+  });
+  test("Anthem tile and a long numeric ID", () => {
+    const d = parseEligibility("anthem eligibility 123456789");
+    expect(d.carrier?.name).toBe("Anthem");
+    expect(d.memberId).toBe("123456789");
+  });
+  test("a1c is a test, not an ID", () => {
+    const d = parseEligibility("a1c eligibility");
+    expect(d.memberId).toBeNull();
+    expect(d.tests).toEqual(["Hemoglobin A1c"]);
+  });
+  test("a ZIP is not an ID", () => expect(parseEligibility("eligibility 10016").memberId).toBeNull());
+  test("a short word before a ZIP is not an ID", () => {
+    expect(parseEligibility("check eligibility in 10016").memberId).toBeNull();
+    expect(parseEligibility("am I covered for a cbc 10016").memberId).toBeNull();
+  });
+  test("a ZIP after the ID isn't glued onto it", () => {
+    expect(parseEligibility("eligibility W2847 19302 10016").memberId).toBe("W2847 19302");
+  });
+  test("imaging isn't a lab test for this card", () => {
+    expect(parseEligibility("am I covered for an MRI").tests).toEqual([]);
+    expect(parseEligibility("am I covered for an mri and a cbc").tests).toEqual(["Complete blood count (CBC)"]);
+  });
+  test("an insurer without a tile falls back to the Insurance card's list", () => {
+    const d = parseEligibility("oxford eligibility");
+    expect(d.carrier).toBeNull();
+    expect(d.otherCarrier).toBe("Oxford");
+    expect(parseEligibility("aetna eligibility").otherCarrier).toBeNull();
+  });
 });

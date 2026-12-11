@@ -12,10 +12,13 @@ import { spring, tween } from "@/lib/motion";
 export function MorphContainer({
   readiness,
   edge,
+  slow = false,
   children,
 }: {
   readiness: MotionValue<number>;
   edge: string | null;
+  /** Half-speed resize, for cards that change screens. */
+  slow?: boolean;
   children: ReactNode;
 }) {
   const reduce = useReducedMotion();
@@ -27,7 +30,7 @@ export function MorphContainer({
       <motion.div
         layout
         layoutId="shell"
-        transition={reduce ? tween.fade : spring.morph}
+        transition={reduce ? tween.fade : slow ? spring.morphHalf : spring.morph}
         style={{ borderRadius: 28 }}
         className="group/shell relative overflow-hidden border border-border bg-card shadow-[var(--shadow-rest)] outline-0 outline-brand-soft transition-[border-color,outline-width] duration-150 ease-out focus-within:border-brand focus-within:outline-4"
       >

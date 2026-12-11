@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { registry } from "@/components/intents/registry";
 import { useDemoScript } from "@/hooks/useDemoScript";
 import { useIntent } from "@/hooks/useIntent";
+import { restrict, useMode } from "@/lib/mode";
+import { ModeToggle } from "./ModeToggle";
 import { activeIntent, type DecideMemory, decide, force, initialMemory, promote } from "@/lib/decide";
 import type { CardIntent, IntentResult } from "@/lib/jev/types";
 import { spring, tween } from "@/lib/motion";
@@ -58,6 +60,7 @@ function IntentCard<K extends CardIntent>(props: {
   ghost: boolean;
   editing: boolean;
   onConfirm: () => void;
+  onClear: () => void;
 }) {
   const { intent, text, signals } = props;
   const data = useMemo(() => parseFor(intent, text, { colorMood: signals.colorMood }), [intent, text, signals.colorMood]);
@@ -70,7 +73,10 @@ export function Shapeshift() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [text, setText] = useState("");
-  const { result, resultText, status, hud } = useIntent(text);
+  const mode = useMode();
+  const { result: rawResult, resultText, status, hud } = useIntent(text);
+  // Medical mode hides the non-healthcare cards; the classifier itself is unchanged.
+  const result = useMemo(() => restrict(rawResult, mode), [rawResult, mode]);
 
   const [mem, setMem] = useState<DecideMemory>(initialMemory);
   const [gated, setGated] = useState<GatedSignals>(neutralGated);
@@ -219,6 +225,15 @@ export function Shapeshift() {
           el.setSelectionRange(end, end);
         });
       },
+      /** A card hands off to another card, e.g. a suggested test's Book button. */
+      replace: (next: string) => {
+        setText(next);
+        requestAnimationFrame(() => {
+          const el = inputRef.current;
+          el?.focus();
+          el?.setSelectionRange(next.length, next.length);
+        });
+      },
     }),
     [],
   );
@@ -243,6 +258,26 @@ export function Shapeshift() {
       setChip(e.key === "ArrowLeft" ? 0 : 1);
     }
   };
+
+  // Esc clears from anywhere in the card, not only the main input: once you click a
+  // toggle or type in a card field, the input's own handler never sees the key.
+  const resetRef = useRef(reset);
+  useEffect(() => {
+    resetRef.current = reset;
+  });
+  useEffect(() => {
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.target === inputRef.current) return;
+      // Popovers, menus and the "/" palette close themselves first.
+      const el = e.target instanceof Element ? e.target : null;
+      if (el?.closest("[role=dialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper]")) return;
+      if (document.querySelector("[role=dialog][data-state=open]")) return;
+      resetRef.current();
+      inputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, []);
 
   useEffect(() => {
     savedItems.setEphemeral(flags.demo);
@@ -274,7 +309,7 @@ export function Shapeshift() {
     <MotionConfig reducedMotion="user">
       <main id="main" className="mx-auto w-full max-w-[560px] px-4 pt-[14vh] pb-24 sm:px-0 sm:pt-[22vh]">
         <h1 className="sr-only">Shapeshift</h1>
-        <MorphContainer readiness={readiness} edge={ghost ? null : (meta?.edge ?? null)}>
+        <MorphContainer readiness={readiness} edge={ghost ? null : (meta?.edge ?? null)} slow={intent === "eligibility"}>
           <motion.div layout="position" className="relative flex h-[72px] items-center px-5">
             <input
               ref={inputRef}
@@ -296,7 +331,7 @@ export function Shapeshift() {
               enterKeyHint="done"
               className="relative z-[1] h-8 w-full bg-transparent pe-6 text-[22px] leading-8 font-[450] tracking-[-0.01em] text-foreground caret-brand outline-none"
             />
-            {text === "" && <CyclingPlaceholder />}
+            {text === "" && <CyclingPlaceholder key={mode} mode={mode} />}
             <span
               aria-hidden
               className={cn(
@@ -318,7 +353,7 @@ export function Shapeshift() {
               >
                 <GhostPreview ghost={ghost}>
                   <DraftContext value={draft}>
-                    <IntentCard intent={intent} text={text} signals={gated} readiness={readiness} ghost={ghost} editing={editingId !== null} onConfirm={complete} />
+                    <IntentCard intent={intent} text={text} signals={gated} readiness={readiness} ghost={ghost} editing={editingId !== null} onConfirm={complete} onClear={reset} />
                   </DraftContext>
                 </GhostPreview>
               </motion.div>
@@ -326,7 +361,7 @@ export function Shapeshift() {
           </AnimatePresence>
         </MorphContainer>
 
-        <FirstRunHint show={!intent && ui.kind !== "choose" && saved.length === 0 && !flags.demo} />
+        <FirstRunHint mode={mode} show={!intent && ui.kind !== "choose" && saved.length === 0 && !flags.demo} />
 
         <IntentChips
           options={ui.kind === "choose" ? ui.options : null}
@@ -345,7 +380,8 @@ export function Shapeshift() {
         </div>
       </main>
 
-      <IntentPalette open={paletteOpen} onOpenChange={setPaletteOpen} onPick={pick} />
+      <ModeToggle mode={mode} />
+      <IntentPalette mode={mode} open={paletteOpen} onOpenChange={setPaletteOpen} onPick={pick} />
       <LatencyHud {...hud} large={flags.demo} />
       {flags.debug && <DebugPanel result={result} mem={mem} gated={gated} />}
     </MotionConfig>

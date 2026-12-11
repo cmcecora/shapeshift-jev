@@ -20,12 +20,15 @@ type Props<K extends CardIntent> = {
   signals: GatedSignals;
   readiness: MotionValue<number>;
   ghost: boolean;
+  /** The raw input text, for cards that look up data after commit. */
+  text?: string;
   /** Reopened from the saved list: Enter saves, Esc cancels. */
   editing?: boolean;
   onConfirm: () => void;
+  onClear: () => void;
 };
 
-export function CardView<K extends CardIntent>({ intent, data, signals, readiness, ghost, editing, onConfirm }: Props<K>) {
+export function CardView<K extends CardIntent>({ intent, data, signals, readiness, ghost, text, editing, onConfirm, onClear }: Props<K>) {
   const def = registry[intent];
   const reduce = useReducedMotion();
   const Icon = def.headerIcon?.(signals, data) ?? def.icon;
@@ -74,7 +77,7 @@ export function CardView<K extends CardIntent>({ intent, data, signals, readines
           exit={reduce ? { opacity: 0, transition: tween.exit } : { opacity: 0, scale: 0.98, filter: "blur(4px)", transition: tween.exit }}
           transition={reduce ? tween.fade : { ...spring.settle, delay: 0.04 }}
         >
-          <Body data={data} signals={signals} interactive={!ghost} />
+          <Body data={data} signals={signals} interactive={!ghost} text={text} />
         </motion.div>
       </AnimatePresence>
 
@@ -85,15 +88,21 @@ export function CardView<K extends CardIntent>({ intent, data, signals, readines
           </span>
         ) : (
           <>
-            <span className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+            <button
+              type="button"
+              onClick={onClear}
+              className="flex items-center gap-1.5 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
               <Kbd>Esc</Kbd> {editing ? "to cancel" : "to clear"}
-            </span>
-            <motion.div style={{ opacity: btnOpacity, y: btnY }}>
-              <Button size="sm" onClick={onConfirm} className="gap-1.5 rounded-full pr-2 pl-3">
-                {editing ? "Save" : "Add"} {def.label.toLowerCase()}
-                <CornerDownLeft className="size-3.5 opacity-60" aria-hidden />
-              </Button>
-            </motion.div>
+            </button>
+            {intent !== "eligibility" && (
+              <motion.div style={{ opacity: btnOpacity, y: btnY }}>
+                <Button size="sm" onClick={onConfirm} className="gap-1.5 rounded-full pr-2 pl-3">
+                  {editing ? "Save" : "Add"} {def.label.toLowerCase()}
+                  <CornerDownLeft className="size-3.5 opacity-60" aria-hidden />
+                </Button>
+              </motion.div>
+            )}
           </>
         )}
       </motion.div>

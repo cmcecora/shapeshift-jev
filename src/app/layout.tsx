@@ -27,6 +27,10 @@ export const metadata: Metadata = {
 // viewport-fit=cover lets fixed chrome (HUD, toasts) pad itself away from the home indicator.
 export const viewport: Viewport = { themeColor: "#fafaf9", colorScheme: "light", viewportFit: "cover" };
 
+// Also the root of the ID-capture phone pages (src/app/(capture)), whose URLs
+// carry the capture-session token. Never add analytics, tag managers or any
+// other third-party script or embed here: it would see that token on every
+// scan.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>

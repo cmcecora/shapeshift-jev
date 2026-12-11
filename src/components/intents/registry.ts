@@ -1,5 +1,6 @@
 import {
   AlarmClock,
+  BadgeCheck,
   CalendarClock,
   Dices,
   Globe,
@@ -9,13 +10,24 @@ import {
   CalendarDays,
   Calculator,
   CircleAlert,
+  CreditCard,
   Coffee,
   Contact,
+  FileUp,
   Focus,
   Link2,
+  Lock,
   ListChecks,
   Palette,
   Repeat,
+  Receipt,
+  MapPinned,
+  Stethoscope,
+  Siren,
+  ShieldCheck,
+  ScanLine,
+  TestTube,
+  UtensilsCrossed,
   Ruler,
   ShoppingCart,
   StickyNote,
@@ -32,7 +44,15 @@ import { formatClock } from "@/lib/parse/timer";
 import { describeRandom } from "@/lib/parse/random";
 import { formatIn } from "@/lib/parse/timezone";
 import type { GatedSignals } from "@/lib/signals";
+import { AppointmentCard } from "./AppointmentCard";
 import { CalcCard } from "./CalcCard";
+import { PaymentCard } from "./PaymentCard";
+import { InsuranceCard } from "./InsuranceCard";
+import { DocumentsCard } from "./DocumentsCard";
+import { SymptomsCard } from "./SymptomsCard";
+import { FindLabCard } from "./FindLabCard";
+import { PriceCard } from "./PriceCard";
+import { EligibilityCard } from "./eligibility/EligibilityCard";
 import { CountdownCard } from "./CountdownCard";
 import { GoalCard } from "./GoalCard";
 import { RandomCard } from "./RandomCard";
@@ -244,6 +264,88 @@ export const registry: Registry = {
     signals: [],
     summary: (d) => (d.target ? `${d.title || "Goal"} · ${d.current}/${d.target}${d.unit ? ` ${d.unit}` : ""}` : d.title || "Goal"),
     Component: GoalCard,
+  },
+  appointment: {
+    label: "Lab test",
+    example: "book a cbc at labcorp friday 9am near 10013",
+    icon: TestTube,
+    signals: [],
+    headerIcon: (_s, d) => (d.imaging ? ScanLine : TestTube),
+    headerLabel: (_s, d) => (d.imaging ? "Imaging" : "Lab test"),
+    badges: (_s, d) => (d.fasting ? [{ id: "fasting", label: "Fasting", icon: UtensilsCrossed, tone: "caution" }] : []),
+    summary: (d) =>
+      [d.test || "Lab test", d.date && Object.values(formatWhen(d.date, d.hasTime)).filter(Boolean).join(", "), d.company ?? d.zip ?? d.place]
+        .filter(Boolean)
+        .join(" · "),
+    Component: AppointmentCard,
+  },
+  payment: {
+    label: "Payment",
+    example: "self pay $95",
+    icon: CreditCard,
+    signals: [],
+    headerLabel: (_s, d) => (d.mode === "insurance" ? "Checkout · Insurance" : "Checkout · Self pay"),
+    badges: () => [{ id: "demo", label: "Demo, no charge", icon: Lock, tone: "brand" }],
+    summary: (d) => [d.mode === "insurance" ? "Pay with insurance" : "Self pay", d.amount !== null && `$${d.amount}`, d.test].filter(Boolean).join(" · "),
+    Component: PaymentCard,
+  },
+  insurance: {
+    label: "Insurance",
+    example: "aetna member id W123456789",
+    icon: ShieldCheck,
+    signals: [],
+    headerLabel: () => "Insurance info",
+    summary: (d) => [d.carrier || "Insurance", d.memberId && `ID ${d.memberId}`].filter(Boolean).join(" · "),
+    Component: InsuranceCard,
+  },
+  documents: {
+    label: "Documents",
+    example: "upload my id and doctor's order",
+    icon: FileUp,
+    signals: [],
+    headerLabel: (_s, d) => (d.id && d.script ? "Upload documents" : d.id ? "Upload your ID" : "Upload doctor's script"),
+    summary: (d) => [d.id && "ID", d.script && "Doctor's script"].filter(Boolean).join(" + "),
+    Component: DocumentsCard,
+  },
+  symptoms: {
+    label: "Test search",
+    example: "always tired and cold",
+    icon: Stethoscope,
+    signals: [],
+    headerIcon: (_s, d) => (d.emergency ? Siren : Stethoscope),
+    headerLabel: (_s, d) => (d.emergency ? "Get help now" : "Tests for how you feel"),
+    badges: (_s, d) => (d.emergency ? [{ id: "urgent", label: "Urgent", icon: CircleAlert, tone: "caution" }] : []),
+    edge: (_s, d) => (d.emergency ? "var(--caution)" : null),
+    summary: (d) => (d.emergency ? "Urgent: get care now" : [d.topics.map((t) => t.label).join(", ") || "Symptoms", d.tests.slice(0, 3).map((t) => t.name).join(", ")].filter(Boolean).join(" · ")),
+    Component: SymptomsCard,
+  },
+  findlab: {
+    label: "Lab finder",
+    example: "labcorp near 10016",
+    icon: MapPinned,
+    signals: [],
+    headerLabel: (_s, d) => (d.imaging ? "Imaging centers near you" : "Labs near you"),
+    summary: (d) => [d.company ?? d.test ?? "Labs", (d.zip ?? d.place) && `near ${d.zip ?? d.place}`, d.day && `open ${d.day}`].filter(Boolean).join(" · "),
+    Component: FindLabCard,
+  },
+  price: {
+    label: "Price check",
+    example: "how much is a cbc without insurance",
+    icon: Receipt,
+    signals: [],
+    headerLabel: () => "Test price",
+    summary: (d) => d.tests.map((t) => t.name).join(", ") || "Test price",
+    Component: PriceCard,
+  },
+  eligibility: {
+    label: "Eligibility",
+    example: "insurance eligibility",
+    icon: BadgeCheck,
+    signals: [],
+    headerLabel: () => "Insurance eligibility",
+    badges: () => [{ id: "demo", label: "Demo, simulated", icon: Lock, tone: "brand" }],
+    summary: (d) => (d.carrier ? `Eligibility check · ${d.carrier.name}` : "Eligibility check"),
+    Component: EligibilityCard,
   },
   note: {
     label: "Note",

@@ -3,6 +3,7 @@
 import { CARD_INTENTS, registry } from "@/components/intents/registry";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import type { CardIntent } from "@/lib/jev/types";
+import { allowedIn, type Mode } from "@/lib/mode";
 
 /**
  * "/" opens every UI type — a manual override and a gallery in one.
@@ -12,7 +13,9 @@ export function IntentPalette({
   open,
   onOpenChange,
   onPick,
+  mode,
 }: {
+  mode: Mode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPick: (intent: CardIntent) => void;
@@ -29,9 +32,9 @@ export function IntentPalette({
       <Command>
         <CommandInput placeholder="Show as…" className="text-base sm:text-sm" />
         <CommandList className="max-h-[420px] overscroll-contain">
-          <CommandEmpty>No card type matches. Try “timer” or “poll”.</CommandEmpty>
+          <CommandEmpty>No card type matches. Try “{mode === "medical" ? "insurance" : "timer"}”.</CommandEmpty>
           <CommandGroup>
-            {CARD_INTENTS.map((intent) => {
+            {CARD_INTENTS.filter((k) => allowedIn(mode, k)).map((intent) => {
               const def = registry[intent];
               const Icon = def.icon;
               return (

@@ -18,6 +18,14 @@ import { completeCountdown, parseCountdown, type CountdownData } from "./countdo
 import { completeTimezone, parseTimezone, type TimezoneData } from "./timezone";
 import { completeRandom, parseRandom, type RandomData } from "./random";
 import { completeGoal, parseGoal, type GoalData } from "./goal";
+import { completeAppointment, parseAppointment, type AppointmentData } from "./appointment";
+import { completePayment, parsePayment, type PaymentData } from "./payment";
+import { completeInsurance, parseInsurance, type InsuranceData } from "./insurance";
+import { completeDocuments, parseDocuments, type DocumentsData } from "./documents";
+import { completeSymptoms, parseSymptoms, type SymptomsData } from "./symptoms";
+import { completeFindLab, parseFindLab, type FindLabData } from "./findlab";
+import { completePrice, parsePrice, type PriceData } from "./price";
+import { completeEligibility, parseEligibility, type EligibilityData } from "./eligibility";
 
 export type ParsedMap = {
   event: EventData;
@@ -38,6 +46,14 @@ export type ParsedMap = {
   timezone: TimezoneData;
   random: RandomData;
   goal: GoalData;
+  appointment: AppointmentData;
+  payment: PaymentData;
+  insurance: InsuranceData;
+  documents: DocumentsData;
+  symptoms: SymptomsData;
+  findlab: FindLabData;
+  price: PriceData;
+  eligibility: EligibilityData;
   note: NoteData;
 };
 
@@ -67,6 +83,14 @@ export const parsers: { [K in CardIntent]: Parser<K> } = {
   timezone: { parse: (t, c) => parseTimezone(t, c.ref), complete: completeTimezone },
   random: { parse: (t) => parseRandom(t), complete: completeRandom },
   goal: { parse: (t) => parseGoal(t), complete: completeGoal },
+  appointment: { parse: (t, c) => parseAppointment(t, c.ref), complete: completeAppointment },
+  payment: { parse: (t) => parsePayment(t), complete: completePayment },
+  insurance: { parse: (t) => parseInsurance(t), complete: completeInsurance },
+  documents: { parse: (t) => parseDocuments(t), complete: completeDocuments },
+  symptoms: { parse: (t) => parseSymptoms(t), complete: completeSymptoms },
+  findlab: { parse: (t) => parseFindLab(t), complete: completeFindLab },
+  price: { parse: (t) => parsePrice(t), complete: completePrice },
+  eligibility: { parse: (t) => parseEligibility(t), complete: completeEligibility },
   note: { parse: (t) => parseNote(t), complete: completeNote },
 };
 

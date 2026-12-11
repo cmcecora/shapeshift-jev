@@ -1,6 +1,13 @@
 import { completenessFor } from "@/lib/parse";
 import { REFERENCE_RE } from "@/lib/parse/color";
 import { ZONES } from "@/lib/parse/timezone";
+import { TEST_RE } from "@/lib/parse/appointment";
+import { INSURANCE_PAY_RE, SELF_PAY_RE } from "@/lib/parse/payment";
+import { CARRIER_RE } from "@/lib/parse/insurance";
+import { ID_RE, SCRIPT_RE, UPLOAD_RE } from "@/lib/parse/documents";
+import { EMERGENCY_RE, symptomScore } from "@/lib/parse/symptoms";
+import { COMPANY_RE, FIND_CUE_RE, LAB_WORD_RE } from "@/lib/parse/findlab";
+import { priceScore } from "@/lib/parse/price";
 import {
   type Answer,
   type CardIntent,
@@ -88,6 +95,35 @@ function intentScores(raw: string): Scores {
   if (has(/\b\d[\d,]*\s*(of|\/|out of)\s*\d[\d,]*\b/, t) && has(/[a-z]{3,}/, t)) add("goal", 4.5);
   if (has(/\b(goal|target)\b/, t)) add("goal", 3);
   if (has(/\b(done|so far|saved|completed|finished)\b/, t) && has(/\d/, t)) add("goal", (t.match(/\d+/g)?.length ?? 0) >= 2 ? 5 : 2.5);
+  // Lab appointment: a named test, or "book" / "appointment" / "schedule" unless it's clearly social or travel.
+  const social = has(/\b(dinner|lunch|breakfast|brunch|coffee|drinks|party|meeting|call|sync|standup|interview|table|flight|hotel|trip|train|bus)\b/, t);
+  if (has(TEST_RE, t)) add("appointment", 6);
+  if (!social && has(/\b(book|booking|appointments?|appts?)\b/, t)) add("appointment", 6.5);
+  else if (!social && has(/\bschedul(e|ing)\b/, t)) add("appointment", 5.5);
+  // Payment: "self pay", "pay with insurance", "checkout", "credit card"
+  if (has(SELF_PAY_RE, t) || has(INSURANCE_PAY_RE, t)) add("payment", 7);
+  else if (has(/\b(checkout|check out|payment|pay now|credit card|debit card|card details)\b/, t)) add("payment", 6);
+  // Insurance info: "insurance", a carrier name, "member id", "policy holder"
+  if (has(/\b(insurance|insured|member id|policy ?holder|group (number|#|no))\b/, t)) add("insurance", 6.5);
+  if (has(CARRIER_RE, t)) add("insurance", 6.5);
+  // Documents: "upload id", "doctor's order", "prescription". An insurance card upload belongs to insurance.
+  const docWords = has(ID_RE, t.replace(/\bmember id\b/g, "")) || has(SCRIPT_RE, t);
+  if (has(UPLOAD_RE, t) && /\binsurance\b/.test(t)) add("insurance", 1.5);
+  else if (has(UPLOAD_RE, t) && (docWords || has(/\b(documents?|files?|paperwork)\b/, t))) add("documents", 7.5);
+  else if (has(SCRIPT_RE, t) || /^(upload|attach)\b/.test(t)) add("documents", 6);
+  // Symptom or condition search: "always tired", "test for diabetes", "check my cholesterol"
+  const sym = symptomScore(t);
+  if (sym) add("symptoms", sym);
+  // Find a lab: "lab near me", "quest in 10016", "labcorp open saturday", "where can I get an mri"
+  const labish = has(LAB_WORD_RE, t) || has(COMPANY_RE, t) || has(TEST_RE, t);
+  if (labish && has(FIND_CUE_RE, t)) add("findlab", 7.5);
+  else if (has(/\b(find|nearest|closest) (a |an |the )?(lab|labs|testing|imaging)\b/, t)) add("findlab", 7.5);
+  // Test price: "how much is a cbc", "mri cost", "lipid panel price without insurance"
+  const price = priceScore(t);
+  if (price) add("price", price);
+  // Insurance eligibility: "eligibility", "am I covered for a lipid panel", "is my insurance active"
+  if (has(/\beligib\w*/, t)) add("eligibility", 8);
+  else if (has(/\b(am i covered|is (my )?(\w+ )?insurance active|check (my )?coverage|coverage check)\b/, t)) add("eligibility", 7);
   const listSeps = (t.match(/,|\band\b|&|\n/g) ?? []).length;
   if (listSeps >= 2) add("todo", 4);
   else if (listSeps === 1 && has(/^(buy|get|todo|to do|groceries)\b/, t)) add("todo", 3);
@@ -110,6 +146,7 @@ function intentScores(raw: string): Scores {
   if ((s.reminder ?? 0) >= 6) {
     s.event = Math.min(s.event ?? 0, 2.5);
     s.habit = Math.min(s.habit ?? 0, 2);
+    s.appointment = Math.min(s.appointment ?? 0, 3);
   }
   if ((s.habit ?? 0) >= 5) s.event = Math.min(s.event ?? 0, 2);
   if ((s.travel ?? 0) >= 5) s.event = Math.min(s.event ?? 0, 2);
@@ -128,7 +165,39 @@ function intentScores(raw: string): Scores {
     s.calc = Math.min(s.calc ?? 0, 1);
     s.convert = Math.min(s.convert ?? 0, 1);
   }
+  // "pay with insurance" is a checkout, not insurance details.
+  if ((s.payment ?? 0) >= 7) s.insurance = Math.min(s.insurance ?? 0, 3);
+  if ((s.appointment ?? 0) >= 6) {
+    // "blood work friday self pay" is still a booking; the booking card has the payment toggle.
+    s.payment = Math.min(s.payment ?? 0, 3);
+    s.insurance = Math.min(s.insurance ?? 0, 3);
+    s.event = Math.min(s.event ?? 0, 2);
+    s.timer = Math.min(s.timer ?? 0, 1);
+    s.todo = Math.min(s.todo ?? 0, 2);
+  }
+  // A price question beats booking, paying, insurance and spending words in the same sentence.
+  if ((s.price ?? 0) >= 8 && !has(/\b(book|booking|schedule)\b/, t)) {
+    for (const k of ["appointment", "payment", "insurance", "findlab", "expense", "symptoms", "calc"] as const) s[k] = Math.min(s[k] ?? 0, 3);
+  }
+  // A date or a booking word means they're booking, not browsing: "lipid panel tomorrow near 10007".
+  if ((s.findlab ?? 0) && (has(DATE_WORDS, t.replace(/\bopen (on )?(saturdays?|sundays?|weekends?|today|now|late|early)\b/g, " ")) || has(/\b(book|booking|schedule|appointments?|appts?)\b/, t))) s.findlab = Math.min(s.findlab ?? 0, 3);
+  if ((s.findlab ?? 0) >= 7.5) {
+    s.appointment = Math.min(s.appointment ?? 0, 4);
+    s.insurance = Math.min(s.insurance ?? 0, 3);
+    s.symptoms = Math.min(s.symptoms ?? 0, 3);
+  }
+  // An explicit booking ("book a thyroid panel") beats the search; emergencies beat everything.
+  if ((s.symptoms ?? 0) && !has(EMERGENCY_RE, t) && has(/\b(book|booking|schedule|appointments?|appts?)\b/, t)) s.symptoms = Math.min(s.symptoms ?? 0, 3);
+  if ((s.symptoms ?? 0) >= 7.5) {
+    s.appointment = Math.min(s.appointment ?? 0, 4);
+    s.reminder = Math.min(s.reminder ?? 0, 3);
+    s.habit = Math.min(s.habit ?? 0, 2);
+    s.note = Math.min(s.note ?? 0, 2);
+  }
+  if ((s.symptoms ?? 0) >= 9) for (const k of INTENT_KEYS) if (k !== "symptoms") s[k] = Math.min(s[k] ?? 0, 2);
   if ((s.goal ?? 0) >= 4.5) s.calc = Math.min(s.calc ?? 0, 1);
+  // An eligibility check beats the insurance, payment, price and booking words that come with it.
+  if ((s.eligibility ?? 0) >= 7) for (const k of ["insurance", "payment", "price", "appointment"] as const) s[k] = Math.min(s[k] ?? 0, 3);
   return s;
 }
 

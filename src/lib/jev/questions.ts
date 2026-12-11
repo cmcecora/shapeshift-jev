@@ -11,7 +11,7 @@ import { choice, noul, score } from "@typesafe-ai/sdk";
 export const questions = {
   // ── Which UI ────────────────────────────────────────────────
   intent: choice("What is the person trying to create with this text", {
-    event: "Scheduling a meeting, meal, call or gathering at a time, usually with other people",
+    event: "Scheduling a meeting, meal, call or gathering at a time, usually with other people, that is not a medical test",
     reminder: "Asking to be reminded to do a single task themselves, e.g. 'remind me to…'",
     todo: "Listing several separate things to do or buy",
     timer: "Starting a timer, countdown, focus session or stopwatch for a duration",
@@ -29,6 +29,14 @@ export const questions = {
     timezone: "Converting a time of day between time zones or cities, or asking the time somewhere",
     random: "Asking for a random result: rolling dice, flipping a coin, a random number or letting chance pick",
     goal: "Tracking progress toward a numeric target, such as 4 of 12 books read or money saved",
+    appointment: "Booking a medical lab test, blood work or imaging scan, e.g. 'book a cbc test friday'",
+    payment: "Paying for a test or visit: self-pay, paying with insurance, or entering card details at checkout",
+    insurance: "Entering health insurance details: the word insurance, a carrier name, member ID, policy holder, or uploading an insurance card",
+    documents: "Uploading a photo ID or a doctor's order, script or prescription (not an insurance card)",
+    symptoms: "Describing a symptom, health condition or worry and asking which test to get, e.g. 'always tired' or 'test for diabetes'",
+    findlab: "Looking for a lab, testing center or imaging center near a place, or its hours, without booking a time",
+    price: "Asking how much a lab test or scan costs, with or without insurance",
+    eligibility: "Checking whether health insurance is active or covers a lab test: eligibility, am I covered, is my insurance active, check my coverage",
     note: "Writing a thought, idea or note that is none of the above",
     none: "Too short, unclear or unfinished to tell yet",
   }),
