@@ -65,7 +65,9 @@ Replace `"*"` in the Allow statement with the model's ARN once the IAM editor sh
 
 Credentials:
 - **Local dev (your Mac):** an IAM user with this policy and an access key. Put the key in
-  `.env.local` only (gitignored). Rotate it every 90 days.
+  `.env.local` only (gitignored). Rotate it every 90 days. Without keys in `.env.local`, the
+  AWS SDK falls back to `~/.aws` (default profile or `AWS_PROFILE`), so make sure whatever it
+  finds there belongs to the account covered by the BAA.
 - **Production (Vercel):** prefer Vercel's OIDC federation to an IAM role with this policy,
   so no long-lived key is stored. This needs a small follow-up in the code (pass Vercel's
   AWS credentials provider to the client).
@@ -78,8 +80,9 @@ Credentials:
 - **Bedrock model invocation logging:** leave it **off**. It would store full prompts
   (the card images) and outputs. If you ever turn it on, send it only to a KMS-encrypted S3
   bucket with restricted access and a retention rule, and treat that bucket as PHI.
-- **App logs:** the app logs nothing from these requests (the SDK logger is off, and the
-  extraction code writes no log lines). The extracted fields are stored in Neon (see below).
+- **App logs:** the SDK logger is off. A failed read prints one line with only the error
+  type, HTTP status and, for a setup problem, the missing setting's name
+  (e.g. `[extraction] failed code=INTERNAL error=Error config="AWS_REGION not configured"`). The extracted fields are stored in Neon (see below).
 
 ## 6. App environment variables
 

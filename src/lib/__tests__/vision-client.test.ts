@@ -34,3 +34,20 @@ describe("vision client", () => {
     expect(() => createVisionClient(env({ EXTRACTION_PROVIDER: "anthropic" }))).toThrow("ANTHROPIC_API_KEY not configured");
   });
 });
+
+describe("extraction failure log line", () => {
+  test("names a missing setting without any values", async () => {
+    const { describeExtractionFailure } = await import("../id-capture/extraction-log");
+    expect(describeExtractionFailure("INTERNAL", new Error("AWS_REGION not configured"))).toBe(
+      '[extraction] failed code=INTERNAL error=Error config="AWS_REGION not configured"',
+    );
+  });
+
+  test("never includes an upstream error's message", async () => {
+    const { describeExtractionFailure } = await import("../id-capture/extraction-log");
+    const err = Object.assign(new Error("member W123 Jane Doe"), { name: "PermissionDeniedError", status: 403 });
+    const line = describeExtractionFailure("SDK_ERROR", err);
+    expect(line).toBe("[extraction] failed code=SDK_ERROR error=PermissionDeniedError status=403");
+    expect(line).not.toContain("Jane");
+  });
+});

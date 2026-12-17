@@ -31,7 +31,8 @@
  *                                codes only, never field values or bytes
  *
  * SECURITY GUARDRAIL: this module emits zero log output. Never add a logger
- * call here that surfaces image bytes, extracted field values, or PII. The
+ * call here that surfaces image bytes, extracted field values, or PII. The only
+ * log line is extraction-log.ts's codes-only failure line. The
  * acceptance criteria in 18-02-PLAN.md grep this file for any logging calls
  * and reject the build on a hit.
  */
@@ -41,6 +42,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
 // The model and client (Claude in Amazon Bedrock by default) live in vision-client.ts.
 import { getVisionClient, visionModel } from "./vision-client";
+import { logExtractionFailure } from "./extraction-log";
 
 import { markExtractionComplete } from "./handoff";
 import { prepareImageForVision } from "./heic";
@@ -540,6 +542,7 @@ export async function runExtractionJob(
     }
   } catch (err) {
     const code = mapSdkError(err);
+    logExtractionFailure(code, err);
     result = {
       outcome: "failure",
       jobId: job.id,
