@@ -31,7 +31,7 @@ type Screen = "symptoms" | "redflag" | "emergency" | "meds";
 export function QuestionnaireCard({ data, interactive, text }: CardProps<QuestionnaireData>) {
   const draft = useContext(DraftContext);
   const ctx = booking.get(text) ?? { test: data.test, company: data.company, where: data.where };
-  const [answers, setAnswers] = useState<Answers>(ctx.answers ?? EMPTY_ANSWERS);
+  const [answers, setAnswers] = useState<Answers>(ctx.answers ?? { ...EMPTY_ANSWERS, symptoms: ctx.searched ?? [] });
   const [screen, setScreen] = useState<Screen>("symptoms");
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState("");

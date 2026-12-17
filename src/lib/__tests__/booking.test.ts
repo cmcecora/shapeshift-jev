@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { dobOk, formatPhone, passwordOk } from "@/lib/booking/account";
-import { firstRedFlag, medsDone, searchSymptoms, symptomsDone, symptomsFor, EMPTY_ANSWERS } from "@/lib/booking/questions";
+import { firstRedFlag, medsDone, searchSymptoms, symptomsInText, symptomsDone, symptomsFor, EMPTY_ANSWERS } from "@/lib/booking/questions";
 import { booking, checkoutPhrase, questionnairePhrase } from "@/lib/booking/store";
 import { parseFindLab } from "@/lib/parse/findlab";
 
@@ -59,4 +59,15 @@ describe("account", () => {
     expect(dobOk("2015-05-01", now)).toBe(false);
     expect(dobOk("", now)).toBe(false);
   });
+});
+
+describe("search symptoms", () => {
+  test("named symptoms carry into health questions", () => {
+    expect(symptomsInText("always tired and cold")).toEqual(["Feeling tired often", "Feeling cold often"]);
+    expect(symptomsInText("test for diabetes")).toEqual([]);
+  });
+});
+
+test("a cold is not feeling cold", () => {
+  expect(symptomsInText("i have a cold")).toEqual([]);
 });

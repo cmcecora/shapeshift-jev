@@ -57,6 +57,39 @@ export function symptomsFor(test: string | null): readonly string[] {
   return BY_TEST.find(([re]) => re.test(name))?.[1] ?? GENERAL;
 }
 
+const IN_TEXT: [RegExp, string][] = [
+  [/\b(tired|fatigue|exhausted|no energy|low energy)\b/, "Feeling tired often"],
+  [/\bthirst/, "Increased thirst"],
+  [/\b(peeing|urinat)/, "Frequent urination"],
+  [/\bblurr/, "Blurred vision"],
+  [/\b(numb|tingl)/, "Tingling or numbness in hands or feet"],
+  [/\b(losing weight|weight loss)\b/, "Unexplained weight loss"],
+  [/\bweight gain|gaining weight\b/, "Weight gain"],
+  // "always tired and cold", but not "a cold" or "common cold".
+  [/(?<!\b(a|common) )\bcold\b/, "Feeling cold often"],
+  [/\bhair (loss|falling)/, "Hair loss"],
+  [/\bdry skin\b/, "Dry skin"],
+  [/\bpale\b/, "Pale skin"],
+  [/\bdizz/, "Dizziness"],
+  [/\bheadache/, "Headaches"],
+  [/\b(joint|muscle) (pain|ache)/, "Muscle or joint pain"],
+  [/\bfever\b/, "Fever"],
+  [/\bsore throat\b/, "Sore throat"],
+  [/\bcough/, "Cough"],
+  [/\brash\b/, "Rash"],
+  [/\bswollen|swelling\b/, "Swelling in legs or ankles"],
+  [/\bchest pain\b/, "Chest pain"],
+  [/\b(short(ness)? of breath|can'?t breathe)\b/, "Shortness of breath"],
+  [/\bhigh (blood pressure|bp)\b/, "High blood pressure"],
+  [/\bhigh cholesterol\b/, "High cholesterol"],
+];
+
+/** Symptoms already named in the search ("always tired and cold"), so health questions can start with them ticked. */
+export function symptomsInText(text: string): string[] {
+  const t = text.toLowerCase();
+  return IN_TEXT.filter(([re]) => re.test(t)).map(([, s]) => s);
+}
+
 /** Symptoms that get one more question before booking. */
 export const RED_FLAGS: Record<string, string> = {
   "Chest pain": "chest pain",

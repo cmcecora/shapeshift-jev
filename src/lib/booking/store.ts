@@ -10,6 +10,8 @@ export type BookingContext = {
   company: string | null;
   where: string | null;
   answers?: Answers;
+  /** Symptoms named in the original search, pre-ticked on the health questions. */
+  searched?: string[];
   /** From the eligibility check, when the booking came through it. */
   insurance?: { carrier: string; memberId: string; holder: string };
   /** Checkout sent the person to the eligibility check (Insurance + Continue); come back to it after. */

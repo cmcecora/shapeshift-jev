@@ -134,7 +134,7 @@ export function FindLabCard({ data: parsed, interactive, text }: CardProps<FindL
           onClick={() => {
             if (version === "original") return draft?.replace(bookPhrase);
             // New flow: Book here goes to the health questions, then checkout.
-            const ctx = { test: chosen.test, company: chosen.company, where: coords ? "your location" : where.trim() || null };
+            const ctx = { test: chosen.test, company: chosen.company, where: coords ? "your location" : where.trim() || null, searched: handed?.searched };
             const phrase = questionnairePhrase(ctx);
             booking.set(phrase, ctx);
             draft?.go("questionnaire", phrase);

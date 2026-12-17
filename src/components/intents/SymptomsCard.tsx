@@ -4,6 +4,7 @@ import { ArrowRight, Phone, Siren } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
 import type { SymptomsData } from "@/lib/parse/symptoms";
 import type { TestLookup } from "@/app/api/tests/route";
+import { symptomsInText } from "@/lib/booking/questions";
 import { booking } from "@/lib/booking/store";
 import { useVersion } from "@/lib/version";
 import { DraftContext, Field, Missing } from "./shared";
@@ -105,7 +106,7 @@ export function SymptomsCard({ data, interactive, text }: CardProps<SymptomsData
                   if (version === "original") return draft?.replace(`book a ${test.name.toLowerCase()}`);
                   // New flow: Book goes to the "near me" lab finder for this test.
                   const phrase = `${test.name.toLowerCase()} lab near me`;
-                  booking.set(phrase, { test: test.name, company: null, where: null });
+                  booking.set(phrase, { test: test.name, company: null, where: null, searched: symptomsInText(text ?? "") });
                   draft?.go("findlab", phrase);
                 }}
                 className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-[13px] font-medium transition-colors hover:bg-secondary disabled:opacity-50"
