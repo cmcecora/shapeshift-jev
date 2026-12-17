@@ -2,11 +2,13 @@
 
 import { AnimatePresence } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { booking, questionnairePhrase } from "@/lib/booking/store";
+import { useVersion } from "@/lib/version";
 import { checkEligibility, DEFAULT_TESTS, DEMO_UPLOAD_ID, type EligibilityInput, type EligibilityResult } from "@/lib/eligibility";
 import { spring } from "@/lib/motion";
 import type { EligibilityData } from "@/lib/parse/eligibility";
-import { AutoHeight, FlowFocus, Steps } from "../shared";
+import { AutoHeight, DraftContext, FlowFocus, Steps } from "../shared";
 import type { CardProps } from "../types";
 import { CheckingScreen } from "./CheckingScreen";
 import { CoverageScreen } from "./CoverageScreen";
@@ -39,6 +41,9 @@ type Submitted = { input: EligibilityInput; res: EligibilityResult; upload: bool
  * labs, coverage) like PaymentCard's steps. Nothing is sent anywhere.
  */
 export function EligibilityCard({ data, interactive }: CardProps<EligibilityData>) {
+  // "New + insurance" version: new step-1 views, and the last step continues to the health questions.
+  const updated = useVersion() === "insurance";
+  const draft = useContext(DraftContext);
   const formState = useInsuranceForm(data);
   // After any screen or view change, the new screen takes keyboard focus (see FlowFocus).
   const focusNext = useRef(false);
@@ -87,7 +92,8 @@ export function EligibilityCard({ data, interactive }: CardProps<EligibilityData
 
   const submit = () => {
     if (busy.current) return;
-    const upload = form.view === "upload";
+    // The updated upload view reads the card, so it checks what was read (and confirmed) like manual entry.
+    const upload = form.view === "upload" && !updated;
     if (!upload && !canContinueManual(form)) return;
     const input: EligibilityInput = upload ? { carrier: null, memberId: DEMO_UPLOAD_ID, holder: "" } : manualInput(form);
     setSubmitted({ input, res: checkEligibility(input), upload });
@@ -115,7 +121,19 @@ export function EligibilityCard({ data, interactive }: CardProps<EligibilityData
   const router = useRouter();
   // ponytail: destination stub — task: split by auth (logged-out -> blood
   // test landing, existing user -> new-booking) once an auth signal exists.
-  const finish = () => router.push("/book-telehealth");
+  const finish = () => {
+    if (!updated || !draft) return router.push("/book-telehealth");
+    const input = submitted?.input;
+    const ctx = {
+      test: data.tests.length === 1 ? data.tests[0] : null,
+      company: null,
+      where: null,
+      insurance: input && !selfPayOnly ? { carrier: input.carrier?.name ?? "", memberId: input.memberId, holder: input.holder } : undefined,
+    };
+    const phrase = questionnairePhrase(ctx);
+    booking.set(phrase, ctx);
+    draft.go("questionnaire", phrase);
+  };
 
   return (
     <FlowFocus.Provider value={flowFocus}>
@@ -130,7 +148,7 @@ export function EligibilityCard({ data, interactive }: CardProps<EligibilityData
               busy.current = false;
             }}
           >
-            {shown === "insurance" && <InsuranceStep key="insurance" form={form} error={error} onSelfPay={selfPay} onContinue={submit} />}
+            {shown === "insurance" && <InsuranceStep key="insurance" form={form} error={error} onSelfPay={selfPay} onContinue={submit} updated={updated} />}
             {shown === "checking" && submitted && (
               <CheckingScreen
                 key="checking"
@@ -156,6 +174,7 @@ export function EligibilityCard({ data, interactive }: CardProps<EligibilityData
                 memberId={submitted?.input.memberId ?? ""}
                 carrier={carrier}
                 onNext={finish}
+                nextLabel={updated ? "Continue" : "Next"}
               />
             )}
           </AnimatePresence>

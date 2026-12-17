@@ -10,6 +10,8 @@ export type BookingContext = {
   company: string | null;
   where: string | null;
   answers?: Answers;
+  /** From the eligibility check, when the booking came through it. */
+  insurance?: { carrier: string; memberId: string; holder: string };
 };
 
 const byText = new Map<string, BookingContext>();
@@ -25,13 +27,25 @@ export const booking = {
 
 /** The handoff phrases, kept in one place so the cards and tests agree. */
 export function questionnairePhrase(ctx: BookingContext) {
-  return ["health questions for", ctx.test ? `a ${ctx.test.toLowerCase()}` : "a lab test", ctx.company && `at ${ctx.company}`, ctx.where && `near ${ctx.where}`]
+  return [
+    "health questions for",
+    ctx.test ? `a ${ctx.test.toLowerCase()}` : "a lab test",
+    ctx.company && `at ${ctx.company}`,
+    ctx.where && `near ${ctx.where}`,
+  ]
     .filter(Boolean)
     .join(" ");
 }
 
 export function checkoutPhrase(ctx: BookingContext) {
-  return ["checkout for", ctx.test ? `a ${ctx.test.toLowerCase()}` : "a lab test", ctx.company && `at ${ctx.company}`, ctx.where && `near ${ctx.where}`]
+  return [
+    "checkout for",
+    ctx.test ? `a ${ctx.test.toLowerCase()}` : "a lab test",
+    ctx.company && `at ${ctx.company}`,
+    ctx.where && `near ${ctx.where}`,
+    // Reads as the insurance plan in the payment parser.
+    ctx.insurance && "paying with my insurance",
+  ]
     .filter(Boolean)
     .join(" ");
 }

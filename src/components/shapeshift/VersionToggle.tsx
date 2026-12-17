@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 const OPTIONS: [Version, string][] = [
   ["original", "Original"],
   ["new", "New flow"],
+  ["insurance", "New + insurance"],
 ];
 
 /** Nav-bar switch between the app as it was (Original) and the updated booking flow (New flow). */

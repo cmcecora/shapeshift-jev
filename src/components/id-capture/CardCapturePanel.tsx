@@ -58,7 +58,11 @@ export type CardCapturePanelProps = {
   onComplete?: (fields: WizardExtractedFields) => void;
   /** The user chose the manual-entry escape (or the session died) — show the manual form. */
   onSkip?: () => void;
+  /** Text of the escape link under every phase. Defaults to "Enter insurance info manually". */
+  skipLabel?: string;
 };
+
+const SkipLabel = React.createContext("Enter insurance info manually");
 
 type Phase = "phone" | "otp" | "handshake" | "review" | "done";
 
@@ -187,7 +191,7 @@ function Reveal({
 function ManualLink({ onClick }: { onClick: () => void }) {
   return (
     <FlowItem className="flex justify-center">
-      <LinkButton onClick={onClick}>Enter insurance info manually</LinkButton>
+      <LinkButton onClick={onClick}>{React.useContext(SkipLabel)}</LinkButton>
     </FlowItem>
   );
 }
@@ -1308,6 +1312,7 @@ export function CardCapturePanel({
   onPrefill,
   onComplete,
   onSkip,
+  skipLabel = "Enter insurance info manually",
 }: CardCapturePanelProps) {
   const [phase, setPhase] = React.useState<Phase>("phone");
   const [token, setToken] = React.useState<string | null>(null);
@@ -1350,6 +1355,7 @@ export function CardCapturePanel({
   };
 
   return (
+    <SkipLabel.Provider value={skipLabel}>
     <FlowFocus.Provider value={flowFocus}>
       {/* One phase at a time, with the card's fade-through; the card's AutoHeight springs the height. */}
       <AnimatePresence mode="wait">
@@ -1437,5 +1443,6 @@ export function CardCapturePanel({
         ) : null}
       </AnimatePresence>
     </FlowFocus.Provider>
+    </SkipLabel.Provider>
   );
 }

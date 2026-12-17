@@ -12,6 +12,7 @@ import { CARRIERS } from "@/lib/parse/insurance";
 import { ContinueButton, FlowItem, FlowScreen, useSeeded } from "../shared";
 import { UploadSlot } from "../UploadSlot";
 import { CarrierTile } from "./CarrierTile";
+import { SimpleManualView, UploadImagesView } from "./UpdatedViews";
 import { canContinueManual, moveTile } from "./flow";
 
 const LF = "#4a2d9c";
@@ -54,12 +55,28 @@ export function InsuranceStep({
   error,
   onSelfPay,
   onContinue,
+  updated = false,
 }: {
   form: InsuranceForm;
   error: InsuranceError | null;
   onSelfPay: () => void;
   onContinue: () => void;
+  /** "New + insurance" version: upload images with extraction, and the simpler manual form. */
+  updated?: boolean;
 }) {
+  if (updated) {
+    return (
+      <AnimatePresence mode="wait" propagate>
+        {form.view === "capture" ? (
+          <CaptureView key="capture" form={form} skipLabel="Upload images manually" />
+        ) : form.view === "upload" ? (
+          <UploadImagesView key="upload" form={form} error={error} onSelfPay={onSelfPay} onManual={() => form.setView("manual")} onContinue={onContinue} />
+        ) : (
+          <SimpleManualView key="manual" form={form} error={error} onSelfPay={onSelfPay} onUpload={() => form.setView("upload")} onContinue={onContinue} />
+        )}
+      </AnimatePresence>
+    );
+  }
   return (
     // propagate: when the whole step leaves (Continue), the visible view plays its exit too.
     <AnimatePresence mode="wait" propagate>
@@ -81,7 +98,7 @@ export function InsuranceStep({
  * The panel's own "Enter insurance info manually" link (which also cancels any live session) and a
  * dead session both lead to the original photo-upload layout, whose own link leads to the carrier grid.
  */
-function CaptureView({ form }: { form: InsuranceForm }) {
+function CaptureView({ form, skipLabel }: { form: InsuranceForm; skipLabel?: string }) {
   const apply = (f: WizardExtractedFields) => {
     const carrier = f.insCompany ? matchCarrier(f.insCompany) : null;
     if (carrier) {
@@ -105,6 +122,7 @@ function CaptureView({ form }: { form: InsuranceForm }) {
           form.setView("manual");
         }}
         onSkip={() => form.setView("upload")}
+        skipLabel={skipLabel}
       />
     </FlowScreen>
   );

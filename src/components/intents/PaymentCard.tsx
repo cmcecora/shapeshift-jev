@@ -30,7 +30,7 @@ const stripeInput =
 
 export function PaymentCard({ data, interactive, text }: CardProps<PaymentData>) {
   // New flow: checkout also creates the account, and carries the booking from the earlier cards.
-  const isNew = useVersion() === "new";
+  const isNew = useVersion() !== "original";
   const ctx = isNew ? booking.get(text) : null;
   const account = useAccount();
   const [details, setDetails] = useState<AccountDraft>(EMPTY_ACCOUNT);
@@ -38,7 +38,7 @@ export function PaymentCard({ data, interactive, text }: CardProps<PaymentData>)
   const [created, setCreated] = useState<{ account: Account; isNewAccount: boolean } | null>(null);
   const accountOk = !isNew || account !== null || accountDraftOk(details);
   const names = isNew ? NEW_STEP_NAMES : STEP_NAMES;
-  const testName = data.test ?? ctx?.test ?? null;
+  const testName = ctx ? ctx.test : data.test;
   const [mode, setMode] = useState<"self_pay" | "insurance" | null>(null);
   const [prevMode, setPrevMode] = useState(data.mode);
   if (prevMode !== data.mode) {
@@ -95,6 +95,11 @@ export function PaymentCard({ data, interactive, text }: CardProps<PaymentData>)
               <span className="text-muted-foreground text-[13px] font-medium">
                 For {testName}
                 {ctx && [ctx.company, ctx.where && `near ${ctx.where}`].filter(Boolean).map((x) => ` · ${x}`)}
+              </span>
+            )}
+            {ctx?.insurance && (
+              <span className="text-muted-foreground text-[13px]">
+                Insurance checked: {[ctx.insurance.carrier, ctx.insurance.memberId && `ID ${ctx.insurance.memberId}`].filter(Boolean).join(" · ")}
               </span>
             )}
             <div role="radiogroup" aria-label="How you'll pay" className="flex flex-col gap-2">

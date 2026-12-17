@@ -25,7 +25,7 @@ export function FindLabCard({ data: parsed, interactive, text }: CardProps<FindL
   const draft = useContext(DraftContext);
   const version = useVersion();
   // New flow: a test handed off from search (lookup names aren't always in the parser's list).
-  const handed = version === "new" ? booking.get(text) : null;
+  const handed = version !== "original" ? booking.get(text) : null;
   const data = handed?.test && !parsed.test ? { ...parsed, test: handed.test } : parsed;
   const [where, setWhere] = useSeeded(data.zip ?? data.place ?? "");
   const [company, setCompany] = useSeeded(data.company ?? ANY);
