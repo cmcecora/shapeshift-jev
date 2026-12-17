@@ -21,7 +21,8 @@ import { AnthropicBedrockMantle } from "@anthropic-ai/bedrock-sdk";
 
 export type VisionProvider = "bedrock" | "anthropic";
 
-const BEDROCK_DEFAULT_MODEL = "anthropic.claude-sonnet-5-5";
+/** Sonnet 5, not 5.5: bedrock-mantle serves 5.5 only in GovCloud West. The IAM policy allows this model only. */
+const BEDROCK_DEFAULT_MODEL = "anthropic.claude-sonnet-5";
 const ANTHROPIC_MODEL = "claude-sonnet-5-5";
 
 /** One extraction call: photos in, a short JSON answer out. */

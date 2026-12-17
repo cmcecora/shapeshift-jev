@@ -113,11 +113,11 @@ EXTRACTION_PROVIDER=bedrock          # the default; "anthropic" is for demo data
 AWS_REGION=us-east-1                 # the region from step 2
 AWS_ACCESS_KEY_ID=...                # from step 4 (dev only)
 AWS_SECRET_ACCESS_KEY=...
-BEDROCK_EXTRACTION_MODEL=anthropic.claude-sonnet-5   # required: the code's default is Sonnet 5.5
+# BEDROCK_EXTRACTION_MODEL=anthropic.claude-sonnet-5   # optional override; this is the default
 ```
 
-Set `BEDROCK_EXTRACTION_MODEL` everywhere the app runs, Vercel included. Without it the app asks
-for Sonnet 5.5, which this endpoint doesn't serve in `us-east-1` (see step 2).
+Leave `BEDROCK_EXTRACTION_MODEL` unset to use Sonnet 5. If you override it, pick a model that
+`bedrock-mantle` serves in your region (step 2) and allow it in the IAM policy (step 4).
 
 `ANTHROPIC_API_KEY` is no longer used by the card reader unless `EXTRACTION_PROVIDER=anthropic`.
 

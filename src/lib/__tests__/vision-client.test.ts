@@ -7,7 +7,7 @@ const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessE
 describe("vision client", () => {
   test("defaults to Claude in Amazon Bedrock", () => {
     expect(visionProvider(env({}))).toBe("bedrock");
-    expect(visionModel(env({}))).toBe("anthropic.claude-sonnet-5-5");
+    expect(visionModel(env({}))).toBe("anthropic.claude-sonnet-5");
   });
 
   test("model can be overridden for Bedrock only", () => {
