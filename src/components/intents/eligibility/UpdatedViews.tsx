@@ -92,7 +92,10 @@ export function UploadImagesView({ form, error, onSelfPay, onManual, onContinue 
 
   const reading = scans.front?.status === "reading" || scans.back?.status === "reading";
   const anyPhoto = front || back;
-  const failed = [scans.front, scans.back].find((s) => s?.status === "error");
+  // The back of a card rarely has the name or member ID, so its read failing is normal. Show an
+  // error only when no side was read and the fields are still empty.
+  const anyRead = scans.front?.status === "done" || scans.back?.status === "done";
+  const failed = anyRead || canContinueManual(form) ? undefined : [scans.front, scans.back].find((s) => s?.status === "error");
 
   return (
     <FlowScreen className="flex flex-col gap-4">
