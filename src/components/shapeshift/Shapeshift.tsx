@@ -234,6 +234,16 @@ export function Shapeshift() {
           el?.setSelectionRange(next.length, next.length);
         });
       },
+      go: (target: CardIntent, next: string) => {
+        setText(next);
+        setMem(force(target, next));
+        setGated(neutralGated);
+        requestAnimationFrame(() => {
+          const el = inputRef.current;
+          el?.focus();
+          el?.setSelectionRange(next.length, next.length);
+        });
+      },
     }),
     [],
   );

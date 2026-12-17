@@ -46,6 +46,7 @@ export async function POST(request: Request) {
   }
 
   const f = result.fields;
+  // The answer carries the card holder's details: never let a browser or proxy cache it.
   return NextResponse.json({
     ok: true,
     data: {
@@ -56,5 +57,5 @@ export async function POST(request: Request) {
       holderLastName: f.lastName ?? "",
       flaggedFields: result.flaggedFields,
     },
-  });
+  }, { headers: { "Cache-Control": "no-store" } });
 }

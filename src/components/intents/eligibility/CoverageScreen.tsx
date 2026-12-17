@@ -18,6 +18,8 @@ export type CoverageScreenProps = {
   uploadDemo: boolean;
   /** Final Next: leaves the card for the booking flow. */
   onNext: () => void;
+  /** Label of that final button. */
+  nextLabel?: string;
   tests: string[];
   memberId: string;
   /** null on the upload path, where the card isn't read. */
@@ -92,7 +94,7 @@ function PriceRow({ row, insured, cols }: { row: TestEstimate; insured: boolean;
   );
 }
 
-export function CoverageScreen({ result, selfPayOnly, uploadDemo, tests, memberId, carrier, onNext }: CoverageScreenProps) {
+export function CoverageScreen({ result, selfPayOnly, uploadDemo, tests, memberId, carrier, onNext, nextLabel = "Next" }: CoverageScreenProps) {
   const plan = selfPayOnly ? null : result;
   const insured = plan !== null;
   const rows = estimateTests(plan, tests);
@@ -156,7 +158,7 @@ export function CoverageScreen({ result, selfPayOnly, uploadDemo, tests, memberI
       </FlowItem>
 
       <FlowItem className="flex justify-end">
-        <NextPill onNext={onNext}>Next</NextPill>
+        <NextPill onNext={onNext}>{nextLabel}</NextPill>
       </FlowItem>
     </FlowScreen>
   );

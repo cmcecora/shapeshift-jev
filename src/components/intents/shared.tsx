@@ -1,5 +1,6 @@
 "use client";
 
+import type { CardIntent } from "@/lib/jev/types";
 import { AnimatePresence, motion, useReducedMotion, useSpring, useTransform, type Transition, type Variants } from "motion/react";
 import { ArrowRight, ChevronLeft, Plus, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -10,7 +11,12 @@ import { cn } from "@/lib/utils";
 const LF = "#4a2d9c";
 
 /** Lets a card write back into the main input — the text stays the source of truth. */
-export const DraftContext = createContext<{ append: (snippet: string) => void; replace: (text: string) => void } | null>(null);
+export const DraftContext = createContext<{
+  append: (snippet: string) => void;
+  replace: (text: string) => void;
+  /** Hand off to a specific card with this text, without waiting for the classifier (new booking flow). */
+  go: (intent: CardIntent, text: string) => void;
+} | null>(null);
 
 /** Local state seeded from the parsed text: new text re-seeds it, edits in between stay. */
 export function useSeeded<T>(value: T) {

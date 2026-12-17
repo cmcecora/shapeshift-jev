@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { INTENT_KEYS } from "@/lib/jev/types";
+import { FLOW_INTENTS, INTENT_KEYS } from "@/lib/jev/types";
 
 /** Completed cards, persisted in localStorage until the user deletes them. */
 export const savedItemSchema = z.object({
   id: z.number(),
-  intent: z.enum(INTENT_KEYS).exclude(["none"]),
+  intent: z.union([z.enum(INTENT_KEYS).exclude(["none"]), z.enum(FLOW_INTENTS)]),
   summary: z.string(),
   text: z.string(),
   createdAt: z.number(),

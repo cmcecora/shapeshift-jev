@@ -5,6 +5,8 @@ import { useContext, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { labfinderUrl, LABFINDER_SLUGS, mapQuery, type FindLabData } from "@/lib/parse/findlab";
+import { booking, questionnairePhrase } from "@/lib/booking/store";
+import { useVersion } from "@/lib/version";
 import { DraftContext, Field, useSeeded } from "./shared";
 import type { CardProps } from "./types";
 
@@ -19,8 +21,12 @@ const pill =
  * Finds real lab locations without inventing any: a Google map for the search, plus
  * LabFinder's own company page for that ZIP, where the times and booking live.
  */
-export function FindLabCard({ data, interactive }: CardProps<FindLabData>) {
+export function FindLabCard({ data: parsed, interactive, text }: CardProps<FindLabData>) {
   const draft = useContext(DraftContext);
+  const version = useVersion();
+  // New flow: a test handed off from search (lookup names aren't always in the parser's list).
+  const handed = version !== "original" ? booking.get(text) : null;
+  const data = handed?.test && !parsed.test ? { ...parsed, test: handed.test } : parsed;
   const [where, setWhere] = useSeeded(data.zip ?? data.place ?? "");
   const [company, setCompany] = useSeeded(data.company ?? ANY);
   const [coords, setCoords] = useState<string | null>(null);
@@ -125,7 +131,14 @@ export function FindLabCard({ data, interactive }: CardProps<FindLabData>) {
           type="button"
           disabled={!draft}
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => draft?.replace(bookPhrase)}
+          onClick={() => {
+            if (version === "original") return draft?.replace(bookPhrase);
+            // New flow: Book here goes to the health questions, then checkout.
+            const ctx = { test: chosen.test, company: chosen.company, where: coords ? "your location" : where.trim() || null, searched: handed?.searched };
+            const phrase = questionnairePhrase(ctx);
+            booking.set(phrase, ctx);
+            draft?.go("questionnaire", phrase);
+          }}
           className="inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-[14px] font-medium"
           style={{ borderColor: LF, color: LF }}
         >

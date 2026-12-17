@@ -9,6 +9,7 @@ import {
   Briefcase,
   CalendarDays,
   Calculator,
+  ClipboardList,
   CircleAlert,
   CreditCard,
   Coffee,
@@ -37,7 +38,7 @@ import {
   Vote,
   Wallet,
 } from "lucide-react";
-import type { CardIntent } from "@/lib/jev/types";
+import { type CardIntent, FLOW_INTENTS, type FlowIntent } from "@/lib/jev/types";
 import { formatAmount } from "@/lib/parse/common";
 import { UNIT_LABELS } from "@/lib/parse/convert";
 import { formatClock } from "@/lib/parse/timer";
@@ -53,6 +54,7 @@ import { SymptomsCard } from "./SymptomsCard";
 import { FindLabCard } from "./FindLabCard";
 import { PriceCard } from "./PriceCard";
 import { EligibilityCard } from "./eligibility/EligibilityCard";
+import { QuestionnaireCard } from "./QuestionnaireCard";
 import { CountdownCard } from "./CountdownCard";
 import { GoalCard } from "./GoalCard";
 import { RandomCard } from "./RandomCard";
@@ -347,6 +349,15 @@ export const registry: Registry = {
     summary: (d) => (d.carrier ? `Eligibility check · ${d.carrier.name}` : "Eligibility check"),
     Component: EligibilityCard,
   },
+  questionnaire: {
+    label: "Health questions",
+    example: "health questions for a hemoglobin a1c near 10016",
+    icon: ClipboardList,
+    signals: [],
+    headerLabel: () => "Before your visit",
+    summary: (d) => ["Health questions", d.test].filter(Boolean).join(" · "),
+    Component: QuestionnaireCard,
+  },
   note: {
     label: "Note",
     example: "the city felt so quiet this morning",
@@ -360,4 +371,5 @@ export const registry: Registry = {
   },
 };
 
-export const CARD_INTENTS = Object.keys(registry) as CardIntent[];
+/** Cards you can pick from the palette. Flow steps are reached from another card instead. */
+export const CARD_INTENTS = (Object.keys(registry) as CardIntent[]).filter((k) => !FLOW_INTENTS.includes(k as FlowIntent));

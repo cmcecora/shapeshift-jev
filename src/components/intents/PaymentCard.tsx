@@ -1,12 +1,15 @@
 "use client";
 
-import { CircleCheck, CreditCard, Landmark, Lock, ShieldCheck } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { CircleCheck, CreditCard, Eye, EyeOff, Landmark, Lock, ShieldCheck, UserRound } from "lucide-react";
+import { useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { accountStore, dobOk, EMAIL_RE, formatPhone, passwordOk, useAccount, type Account, type NewAccount } from "@/lib/booking/account";
+import { booking, eligibilityPhrase } from "@/lib/booking/store";
 import { notify } from "@/lib/notify";
+import { useVersion } from "@/lib/version";
 import { cardBrand, expiryValid, formatCardNumber, formatExpiry, luhn, type PaymentData } from "@/lib/parse/payment";
 import { cn } from "@/lib/utils";
-import { ContinueButton, Field, Steps } from "./shared";
+import { ContinueButton, DraftContext, Field, Steps } from "./shared";
 import type { CardProps } from "./types";
 
 /**
@@ -25,8 +28,28 @@ const BRAND_LABEL = { visa: "VISA", mastercard: "MC", amex: "AMEX", discover: "D
 const stripeInput =
   "h-11 w-full rounded-md bg-secondary px-3 text-[15px] text-foreground outline-none placeholder:text-muted-foreground/80 focus-visible:ring-2 focus-visible:ring-[#0570de]/40 aria-invalid:ring-2 aria-invalid:ring-destructive/40 disabled:opacity-60";
 
-export function PaymentCard({ data, interactive }: CardProps<PaymentData>) {
-  const [mode, setMode] = useState<"self_pay" | "insurance" | null>(null);
+export function PaymentCard({ data, interactive, text }: CardProps<PaymentData>) {
+  // New flow: checkout also creates the account, and carries the booking from the earlier cards.
+  const version = useVersion();
+  const isNew = version !== "original";
+  const draft = useContext(DraftContext);
+  const ctx = isNew ? booking.get(text) : null;
+  const account = useAccount();
+  // A phone typed during the eligibility check starts the account's mobile number.
+  // Reuse what the eligibility check already asked: the phone typed there, and the card holder's name (editable).
+  const holder = ctx?.insurance?.holder.trim() ?? "";
+  const [details, setDetails] = useState<AccountDraft>(() => {
+    const [firstName = "", ...rest] = holder.split(/\s+/).filter(Boolean);
+    return { ...EMPTY_ACCOUNT, firstName, lastName: rest.join(" "), phone: ctx?.phone ? formatPhone(ctx.phone) : "" };
+  });
+  const [working, setWorking] = useState(false);
+  const [created, setCreated] = useState<{ account: Account; isNewAccount: boolean } | null>(null);
+  const accountOk = !isNew || account !== null || accountDraftOk(details);
+  const names = isNew ? NEW_STEP_NAMES : STEP_NAMES;
+  const testName = ctx ? ctx.test : data.test;
+  // Back from the eligibility check: Insurance is chosen and the TABN was agreed before leaving.
+  const resumed = Boolean(ctx?.fromCheckout && ctx.insurance);
+  const [mode, setMode] = useState<"self_pay" | "insurance" | null>(resumed ? "insurance" : null);
   const [prevMode, setPrevMode] = useState(data.mode);
   if (prevMode !== data.mode) {
     setPrevMode(data.mode);
@@ -36,7 +59,7 @@ export function PaymentCard({ data, interactive }: CardProps<PaymentData>) {
   const fee = data.amount ?? DEFAULT_FEE;
   const feeText = `$${fee.toFixed(2)}`;
 
-  const [tabn, setTabn] = useState(false);
+  const [tabn, setTabn] = useState(resumed);
   const [terms, setTerms] = useState(false);
   const [method, setMethod] = useState<"card" | "bank">("card");
   const [promoOpen, setPromoOpen] = useState(false);
@@ -47,7 +70,8 @@ export function PaymentCard({ data, interactive }: CardProps<PaymentData>) {
   const [zip, setZip] = useState("");
   const [signed, setSigned] = useState(false);
   const [booked, setBooked] = useState(false);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState(resumed ? 2 : 1);
+  const at = names[step - 1];
 
   const digits = number.replace(/\D/g, "");
   const brand = cardBrand(digits);
@@ -56,7 +80,9 @@ export function PaymentCard({ data, interactive }: CardProps<PaymentData>) {
   const cvcOk = cvc.length === (brand === "amex" ? 4 : 3);
   const zipOk = country !== "US" || /^\d{5}$/.test(zip);
   const paymentOk = method === "bank" || (numberOk && expiryOk && cvcOk && zipOk);
-  const ready = tabn && (plan === "insurance" || terms) && paymentOk && signed;
+  const ready = tabn && (plan === "insurance" || terms) && paymentOk && signed && accountOk;
+
+  if (booked && created) return <BookedWithAccount {...created} test={testName} company={ctx?.company ?? null} where={ctx?.where ?? null} fee={feeText} />;
 
   if (booked) {
     return (
@@ -70,12 +96,22 @@ export function PaymentCard({ data, interactive }: CardProps<PaymentData>) {
 
   return (
     <fieldset disabled={!interactive} className="flex min-w-0 flex-col gap-4">
-      <Steps names={STEP_NAMES} step={step} onBack={step > 1 ? () => setStep((s) => (s - 1) as 1 | 2) : null} />
+      <Steps names={names} step={step} onBack={step > 1 && !working ? () => setStep((s) => s - 1) : null} />
 
-      {step === 1 && (
+      {at === "Plan" && (
         <>
           <Field index={0} className="flex flex-col gap-2">
-            {data.test && <span className="text-muted-foreground text-[13px] font-medium">For {data.test}</span>}
+            {testName && (
+              <span className="text-muted-foreground text-[13px] font-medium">
+                For {testName}
+                {ctx && [ctx.company, ctx.where && `near ${ctx.where}`].filter(Boolean).map((x) => ` · ${x}`)}
+              </span>
+            )}
+            {ctx?.insurance && (
+              <span className="text-muted-foreground text-[13px]">
+                Insurance checked: {[ctx.insurance.carrier, ctx.insurance.memberId && `ID ${ctx.insurance.memberId}`].filter(Boolean).join(" · ")}
+              </span>
+            )}
             <div role="radiogroup" aria-label="How you'll pay" className="flex flex-col gap-2">
               <PlanTile
                 selected={plan === "self_pay"}
@@ -105,11 +141,33 @@ export function PaymentCard({ data, interactive }: CardProps<PaymentData>) {
               I understand and agree to the <Ref>TABN</Ref>.
             </Check>
           </Field>
-          <ContinueButton disabled={!tabn} onClick={() => setStep(2)} hint="Agree to the TABN to continue" />
+          <ContinueButton
+            disabled={!tabn}
+            onClick={() => {
+              // New + insurance: choosing Insurance runs the eligibility check first, then comes back here.
+              if (version === "insurance" && plan === "insurance" && !ctx?.insurance && draft) {
+                const next = { test: testName, company: ctx?.company ?? null, where: ctx?.where ?? null, answers: ctx?.answers, fromCheckout: true };
+                const phrase = eligibilityPhrase(next);
+                booking.set(phrase, next);
+                return draft.go("eligibility", phrase);
+              }
+              setStep((s) => s + 1);
+            }}
+            hint="Agree to the TABN to continue"
+          />
         </>
       )}
 
-      {step === 2 && (
+      {at === "Your account" && (
+        <>
+          <Field index={0}>
+            <AccountStep account={account} details={details} onChange={setDetails} />
+          </Field>
+          <ContinueButton disabled={!accountOk} onClick={() => setStep((s) => s + 1)} hint="Fill in each field to create your account" />
+        </>
+      )}
+
+      {at === "Payment info" && (
         <>
           <Field index={2} className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between">
@@ -259,14 +317,14 @@ export function PaymentCard({ data, interactive }: CardProps<PaymentData>) {
               )}
             </div>
           </Field>
-          <ContinueButton disabled={!paymentOk} onClick={() => setStep(3)} hint="Enter your card details to continue" />
+          <ContinueButton disabled={!paymentOk} onClick={() => setStep((s) => s + 1)} hint="Enter your card details to continue" />
         </>
       )}
 
-      {step === 3 && (
+      {at === "Sign and confirm" && (
         <>
           <Field index={0} className="flex flex-col gap-4">
-            <SignaturePad onChange={setSigned} />
+            <SignaturePad onChange={setSigned} defaultName={holder} />
             {plan === "self_pay" && (
               <Check checked={terms} onChange={setTerms}>
                 I acknowledge and accept the <Ref>Self-Pay Terms</Ref>.
@@ -277,16 +335,40 @@ export function PaymentCard({ data, interactive }: CardProps<PaymentData>) {
           <Field index={1} className="flex flex-col gap-3">
             <button
               type="button"
-              disabled={!ready}
+              disabled={!ready || working}
               onClick={() => {
-                setBooked(true);
-                notify("Demo checkout. No card was charged.", { lead: "Booked" });
+                if (!isNew) {
+                  setBooked(true);
+                  notify("Demo checkout. No card was charged.", { lead: "Booked" });
+                  return;
+                }
+                // One step: create the account (unless signed in) and pay. Offline demo, so it's simulated.
+                setWorking(true);
+                setTimeout(() => {
+                  const isNewAccount = account === null;
+                  const saved = accountStore.createAndBook(isNewAccount ? toAccount(details) : null, {
+                    test: testName,
+                    company: ctx?.company ?? null,
+                    where: ctx?.where ?? null,
+                    amount: fee,
+                    paidAt: Date.now(),
+                  });
+                  setCreated({ account: saved, isNewAccount });
+                  setBooked(true);
+                  setWorking(false);
+                  notify(isNewAccount ? "Account created and paid. Demo, no card charged." : "Paid. Demo, no card charged.", { lead: "Booked" });
+                }, 900);
               }}
               className="h-12 rounded-full text-[16px] font-medium text-white transition-opacity disabled:opacity-50"
               style={{ background: LF }}
             >
-              Confirm and book
+              {working ? (account ? "Paying…" : "Creating your account and paying…") : "Confirm and book"}
             </button>
+            {isNew && account === null && (
+              <p className="text-ink-2 text-[13px] leading-5">
+                Confirm and book creates your LabFinder account for <strong className="font-semibold">{details.email}</strong> and pays {feeText} in one step.
+              </p>
+            )}
             <p className="text-muted-foreground text-[12px] leading-[18px]">
               By clicking “Confirm and book”, you agree to the TABN. The Minutemed fee is for doctors oversight and does not cover the cost
               of the test. Please note this fee is non-refundable, once submitted.
@@ -369,9 +451,10 @@ function Ref({ children }: { children: ReactNode }) {
   return <span style={{ color: STRIPE }}>{children}</span>;
 }
 
-function SignaturePad({ onChange }: { onChange: (signed: boolean) => void }) {
-  const [tab, setTab] = useState<"draw" | "type">("draw");
-  const [typed, setTyped] = useState("");
+function SignaturePad({ onChange, defaultName = "" }: { onChange: (signed: boolean) => void; defaultName?: string }) {
+  // With a known name (the card holder), start on Type Signature, filled in and editable.
+  const [tab, setTab] = useState<"draw" | "type">(defaultName ? "type" : "draw");
+  const [typed, setTyped] = useState(defaultName);
   const [drawn, setDrawn] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
@@ -465,3 +548,149 @@ function SignaturePad({ onChange }: { onChange: (signed: boolean) => void }) {
 }
 
 const STEP_NAMES = ["Plan", "Payment info", "Sign and confirm"] as const;
+const NEW_STEP_NAMES = ["Plan", "Your account", "Payment info", "Sign and confirm"] as const;
+
+type AccountDraft = NewAccount & { password: string; agreed: boolean };
+const EMPTY_ACCOUNT: AccountDraft = { firstName: "", lastName: "", email: "", phone: "", dob: "", password: "", agreed: false };
+
+function accountDraftOk(d: AccountDraft) {
+  return (
+    d.firstName.trim() !== "" &&
+    d.lastName.trim() !== "" &&
+    EMAIL_RE.test(d.email.trim()) &&
+    d.phone.replace(/\D/g, "").length === 10 &&
+    dobOk(d.dob) &&
+    passwordOk(d.password) &&
+    d.agreed
+  );
+}
+
+/** The password is only checked, never kept. */
+function toAccount(d: AccountDraft): NewAccount {
+  return { firstName: d.firstName.trim(), lastName: d.lastName.trim(), email: d.email.trim(), phone: d.phone, dob: d.dob };
+}
+
+/**
+ * Create-account step of the new checkout. Labs need the patient's legal name, date of
+ * birth and a contact for results; the password secures the account where results land.
+ */
+function AccountStep({ account, details, onChange }: { account: Account | null; details: AccountDraft; onChange: (d: AccountDraft) => void }) {
+  const [show, setShow] = useState(false);
+  if (account) {
+    return (
+      <div className="border-border bg-secondary/60 flex items-center gap-3 rounded-lg border p-4">
+        <UserRound className="size-5 shrink-0" style={{ color: LF }} aria-hidden />
+        <span className="flex min-w-0 flex-1 flex-col text-[14px]">
+          <span className="font-semibold">
+            Booking as {account.firstName} {account.lastName}
+          </span>
+          <span className="text-muted-foreground truncate text-[13px]">{account.email}</span>
+        </span>
+        <button type="button" onClick={() => accountStore.signOut()} className="text-[13px] font-medium underline underline-offset-2" style={{ color: LF }}>
+          Not you?
+        </button>
+      </div>
+    );
+  }
+  const set = (patch: Partial<AccountDraft>) => onChange({ ...details, ...patch });
+  const emailBad = details.email.trim().length > 3 && details.email.includes("@") && !EMAIL_RE.test(details.email.trim());
+  const pwBad = details.password.length >= 8 && !passwordOk(details.password);
+  const dobBad = details.dob.length === 10 && !dobOk(details.dob);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h3 className="text-[15px] font-semibold">Create your account</h3>
+        <p className="text-muted-foreground text-[13px]">Your results and receipts go here. It&apos;s created when you confirm and book.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Label text="First name">
+          <input autoComplete="given-name" value={details.firstName} onChange={(e) => set({ firstName: e.target.value })} className={stripeInput} />
+        </Label>
+        <Label text="Last name">
+          <input autoComplete="family-name" value={details.lastName} onChange={(e) => set({ lastName: e.target.value })} className={stripeInput} />
+        </Label>
+      </div>
+      <Label text="Email">
+        <input type="email" autoComplete="email" placeholder="you@example.com" value={details.email} onChange={(e) => set({ email: e.target.value })} aria-invalid={emailBad} className={stripeInput} />
+      </Label>
+      <div className="grid grid-cols-2 gap-3">
+        <Label text="Mobile phone">
+          <input inputMode="tel" autoComplete="tel-national" placeholder="(555) 555-0123" value={details.phone} onChange={(e) => set({ phone: formatPhone(e.target.value) })} className={cn(stripeInput, "tabular-nums")} />
+        </Label>
+        <Label text="Date of birth">
+          <input type="date" autoComplete="bday" value={details.dob} onChange={(e) => set({ dob: e.target.value })} aria-invalid={dobBad} className={stripeInput} />
+        </Label>
+      </div>
+      {dobBad && <span className="text-destructive -mt-2 text-[12px]">You need to be 18 or older to book online.</span>}
+      <Label text="Password">
+        <div className="relative">
+          <input
+            type={show ? "text" : "password"}
+            autoComplete="new-password"
+            placeholder="8+ characters, with a letter and a number"
+            value={details.password}
+            onChange={(e) => set({ password: e.target.value })}
+            aria-invalid={pwBad}
+            className={cn(stripeInput, "pe-11")}
+          />
+          <button
+            type="button"
+            onClick={() => setShow((v) => !v)}
+            aria-label={show ? "Hide password" : "Show password"}
+            className="text-muted-foreground absolute end-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md"
+          >
+            {show ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+          </button>
+        </div>
+      </Label>
+      <Check checked={details.agreed} onChange={(agreed) => set({ agreed })}>
+        I agree to the <Ref>Terms of Use</Ref>, <Ref>Privacy Policy</Ref> and <Ref>HIPAA authorization</Ref>.
+      </Check>
+      <button type="button" onClick={() => notify("Sign in isn't connected in this demo.")} className="self-start text-[13px] font-medium underline underline-offset-2" style={{ color: LF }}>
+        Already have an account? Sign in
+      </button>
+    </div>
+  );
+}
+
+function BookedWithAccount({
+  account,
+  isNewAccount,
+  test,
+  company,
+  where,
+  fee,
+}: {
+  account: Account;
+  isNewAccount: boolean;
+  test: string | null;
+  company: string | null;
+  where: string | null;
+  fee: string;
+}) {
+  return (
+    <Field index={0} className="flex flex-col items-center gap-3 py-4 text-center">
+      <CircleCheck className="text-positive size-10" aria-hidden />
+      <h2 className="text-[17px] leading-6 font-[550]">You&apos;re booked</h2>
+      <ul className="border-border flex w-full max-w-80 flex-col divide-y rounded-lg border text-start text-[14px]">
+        <li className="flex justify-between gap-3 px-3 py-2">
+          <span className="text-muted-foreground">Test</span>
+          <span className="text-end font-medium">{test ?? "Lab test"}</span>
+        </li>
+        <li className="flex justify-between gap-3 px-3 py-2">
+          <span className="text-muted-foreground">Lab</span>
+          <span className="text-end font-medium">{[company ?? "Any lab", where && `near ${where}`].filter(Boolean).join(" ")}</span>
+        </li>
+        <li className="flex justify-between gap-3 px-3 py-2">
+          <span className="text-muted-foreground">Paid</span>
+          <span className="font-medium">{fee}</span>
+        </li>
+        <li className="flex justify-between gap-3 px-3 py-2">
+          <span className="text-muted-foreground">{isNewAccount ? "Account created" : "Account"}</span>
+          <span className="truncate font-medium">{account.email}</span>
+        </li>
+      </ul>
+      <p className="text-muted-foreground max-w-72 text-[13px]">This is a demo. No card was charged, and the account is saved only in this browser.</p>
+    </Field>
+  );
+}

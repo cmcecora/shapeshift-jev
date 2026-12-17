@@ -31,7 +31,13 @@ export const INTENT_KEYS = [
   "none",
 ] as const;
 export type IntentKey = (typeof INTENT_KEYS)[number];
-export type CardIntent = Exclude<IntentKey, "none">;
+/**
+ * Cards that only appear as a step in a flow (a card hands off to them), never from
+ * typing. They are not Jev answers, so the classifier's question stays unchanged.
+ */
+export const FLOW_INTENTS = ["questionnaire"] as const;
+export type FlowIntent = (typeof FLOW_INTENTS)[number];
+export type CardIntent = Exclude<IntentKey, "none"> | FlowIntent;
 
 export const TONES = ["neutral", "positive", "excited", "stressed", "reflective"] as const;
 export const EVENT_MODES = ["in_person", "video_call", "phone_call", "unspecified"] as const;

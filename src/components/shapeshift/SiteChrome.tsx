@@ -1,4 +1,5 @@
 import { Heart, Star } from "lucide-react";
+import { VersionToggle } from "./VersionToggle";
 
 const REPO = "anishfn/shapeshift";
 
@@ -35,6 +36,7 @@ export async function SiteChrome() {
   return (
     <>
       <div className="fixed end-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))] z-30 flex items-center gap-2">
+        <VersionToggle />
         <a href="https://github.com/sponsors/anishfn" target="_blank" rel="noopener noreferrer" className={`group ${BUTTON}`}>
           <Heart
             aria-hidden
