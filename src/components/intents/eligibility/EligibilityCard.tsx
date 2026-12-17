@@ -3,7 +3,7 @@
 import { AnimatePresence } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { booking, questionnairePhrase } from "@/lib/booking/store";
+import { booking, checkoutPhrase, questionnairePhrase } from "@/lib/booking/store";
 import { useVersion } from "@/lib/version";
 import { checkEligibility, DEFAULT_TESTS, DEMO_UPLOAD_ID, type EligibilityInput, type EligibilityResult } from "@/lib/eligibility";
 import { spring } from "@/lib/motion";
@@ -40,7 +40,7 @@ type Submitted = { input: EligibilityInput; res: EligibilityResult; upload: bool
  * Simulated insurance eligibility: a screen state machine (insurance, checking, stat, covered, stories,
  * labs, coverage) like PaymentCard's steps. Nothing is sent anywhere.
  */
-export function EligibilityCard({ data, interactive }: CardProps<EligibilityData>) {
+export function EligibilityCard({ data, interactive, text }: CardProps<EligibilityData>) {
   // "New + insurance" version: new step-1 views, and the last step continues to the health questions.
   const updated = useVersion() === "insurance";
   const draft = useContext(DraftContext);
@@ -124,12 +124,16 @@ export function EligibilityCard({ data, interactive }: CardProps<EligibilityData
   const finish = () => {
     if (!updated || !draft) return router.push("/book-telehealth");
     const input = submitted?.input;
-    const ctx = {
-      test: data.tests.length === 1 ? data.tests[0] : null,
-      company: null,
-      where: null,
-      insurance: input && !selfPayOnly ? { carrier: input.carrier?.name ?? "", memberId: input.memberId, holder: input.holder } : undefined,
-    };
+    const insurance = input && !selfPayOnly ? { carrier: input.carrier?.name ?? "", memberId: input.memberId, holder: input.holder } : undefined;
+    // Sent here from checkout's Insurance choice: go back to checkout to finish.
+    const from = booking.get(text);
+    if (from?.fromCheckout) {
+      const back = { ...from, insurance, fromCheckout: Boolean(insurance) };
+      const phrase = checkoutPhrase(back);
+      booking.set(phrase, back);
+      return draft.go("payment", phrase);
+    }
+    const ctx = { test: data.tests.length === 1 ? data.tests[0] : null, company: null, where: null, insurance };
     const phrase = questionnairePhrase(ctx);
     booking.set(phrase, ctx);
     draft.go("questionnaire", phrase);

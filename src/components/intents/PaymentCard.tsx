@@ -1,15 +1,15 @@
 "use client";
 
 import { CircleCheck, CreditCard, Eye, EyeOff, Landmark, Lock, ShieldCheck, UserRound } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { accountStore, dobOk, EMAIL_RE, formatPhone, passwordOk, useAccount, type Account, type NewAccount } from "@/lib/booking/account";
-import { booking } from "@/lib/booking/store";
+import { booking, eligibilityPhrase } from "@/lib/booking/store";
 import { notify } from "@/lib/notify";
 import { useVersion } from "@/lib/version";
 import { cardBrand, expiryValid, formatCardNumber, formatExpiry, luhn, type PaymentData } from "@/lib/parse/payment";
 import { cn } from "@/lib/utils";
-import { ContinueButton, Field, Steps } from "./shared";
+import { ContinueButton, DraftContext, Field, Steps } from "./shared";
 import type { CardProps } from "./types";
 
 /**
@@ -30,7 +30,9 @@ const stripeInput =
 
 export function PaymentCard({ data, interactive, text }: CardProps<PaymentData>) {
   // New flow: checkout also creates the account, and carries the booking from the earlier cards.
-  const isNew = useVersion() !== "original";
+  const version = useVersion();
+  const isNew = version !== "original";
+  const draft = useContext(DraftContext);
   const ctx = isNew ? booking.get(text) : null;
   const account = useAccount();
   const [details, setDetails] = useState<AccountDraft>(EMPTY_ACCOUNT);
@@ -39,7 +41,9 @@ export function PaymentCard({ data, interactive, text }: CardProps<PaymentData>)
   const accountOk = !isNew || account !== null || accountDraftOk(details);
   const names = isNew ? NEW_STEP_NAMES : STEP_NAMES;
   const testName = ctx ? ctx.test : data.test;
-  const [mode, setMode] = useState<"self_pay" | "insurance" | null>(null);
+  // Back from the eligibility check: Insurance is chosen and the TABN was agreed before leaving.
+  const resumed = Boolean(ctx?.fromCheckout && ctx.insurance);
+  const [mode, setMode] = useState<"self_pay" | "insurance" | null>(resumed ? "insurance" : null);
   const [prevMode, setPrevMode] = useState(data.mode);
   if (prevMode !== data.mode) {
     setPrevMode(data.mode);
@@ -49,7 +53,7 @@ export function PaymentCard({ data, interactive, text }: CardProps<PaymentData>)
   const fee = data.amount ?? DEFAULT_FEE;
   const feeText = `$${fee.toFixed(2)}`;
 
-  const [tabn, setTabn] = useState(false);
+  const [tabn, setTabn] = useState(resumed);
   const [terms, setTerms] = useState(false);
   const [method, setMethod] = useState<"card" | "bank">("card");
   const [promoOpen, setPromoOpen] = useState(false);
@@ -60,7 +64,7 @@ export function PaymentCard({ data, interactive, text }: CardProps<PaymentData>)
   const [zip, setZip] = useState("");
   const [signed, setSigned] = useState(false);
   const [booked, setBooked] = useState(false);
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(resumed ? 2 : 1);
   const at = names[step - 1];
 
   const digits = number.replace(/\D/g, "");
@@ -131,7 +135,20 @@ export function PaymentCard({ data, interactive, text }: CardProps<PaymentData>)
               I understand and agree to the <Ref>TABN</Ref>.
             </Check>
           </Field>
-          <ContinueButton disabled={!tabn} onClick={() => setStep((s) => s + 1)} hint="Agree to the TABN to continue" />
+          <ContinueButton
+            disabled={!tabn}
+            onClick={() => {
+              // New + insurance: choosing Insurance runs the eligibility check first, then comes back here.
+              if (version === "insurance" && plan === "insurance" && !ctx?.insurance && draft) {
+                const next = { test: testName, company: ctx?.company ?? null, where: ctx?.where ?? null, answers: ctx?.answers, fromCheckout: true };
+                const phrase = eligibilityPhrase(next);
+                booking.set(phrase, next);
+                return draft.go("eligibility", phrase);
+              }
+              setStep((s) => s + 1);
+            }}
+            hint="Agree to the TABN to continue"
+          />
         </>
       )}
 

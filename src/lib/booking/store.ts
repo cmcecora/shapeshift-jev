@@ -12,6 +12,8 @@ export type BookingContext = {
   answers?: Answers;
   /** From the eligibility check, when the booking came through it. */
   insurance?: { carrier: string; memberId: string; holder: string };
+  /** Checkout sent the person to the eligibility check (Insurance + Continue); come back to it after. */
+  fromCheckout?: boolean;
 };
 
 const byText = new Map<string, BookingContext>();
@@ -35,6 +37,11 @@ export function questionnairePhrase(ctx: BookingContext) {
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/** Checkout's Insurance choice runs the eligibility card for the same test. No ZIP: it could read as a member ID. */
+export function eligibilityPhrase(ctx: BookingContext) {
+  return ["insurance eligibility for", ctx.test ? `a ${ctx.test.toLowerCase()}` : "a lab test"].join(" ");
 }
 
 export function checkoutPhrase(ctx: BookingContext) {
