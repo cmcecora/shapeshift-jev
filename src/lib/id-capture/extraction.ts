@@ -228,6 +228,28 @@ function describeImageRoles(images: InputImage[]): string {
 }
 
 /**
+ * Turns up-front thinking off for the models this call is known to run on.
+ * Both think by default, which spends max_tokens and puts thinking blocks
+ * ahead of the JSON. The value is model-specific: Sonnet 5.5 rejects
+ * "disabled" with a 400, and only Sonnet 5.5 accepts "between_tools". Any
+ * other override keeps its own default (firstText skips thinking blocks).
+ */
+export function extractionThinking(
+  model: string,
+): Anthropic.ThinkingConfigParam | undefined {
+  if (model.endsWith("claude-sonnet-5")) return { type: "disabled" };
+  if (model.endsWith("claude-sonnet-5-5")) return { type: "between_tools" };
+  return undefined;
+}
+
+/** The first text block, wherever it sits; null when there is none. */
+export function firstText(
+  content: ReadonlyArray<Anthropic.ContentBlock>,
+): string | null {
+  return content.find((block) => block.type === "text")?.text ?? null;
+}
+
+/**
  * One messages.create with N inline-base64 image blocks + one text block,
  * constrained to the extraction schema (EXTR-01, EXTR-06). The client and
  * model id come from vision-client.ts (Bedrock by default).
@@ -236,9 +258,11 @@ export async function extractFromImages(
   images: InputImage[],
 ): Promise<Anthropic.Message> {
   const client = getVisionClient();
+  const model = visionModel();
   return client.messages.create({
-    model: visionModel(),
+    model,
     max_tokens: 2048,
+    thinking: extractionThinking(model),
     system: EXTRACTION_SYSTEM_PROMPT,
     messages: [
       {
@@ -518,8 +542,7 @@ export async function runExtractionJob(
     );
 
     const message = await extractFromImages(prepared);
-    const text =
-      message.content[0]?.type === "text" ? message.content[0].text : null;
+    const text = firstText(message.content);
     const parsed = text ? parseExtractionOutput(text) : null;
 
     if (!parsed) {

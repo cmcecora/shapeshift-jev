@@ -19,9 +19,18 @@ can do them. Do them in order, before any real patient photo is read.
 
 ## 2. Pick one region and enable the model
 
-- Use a US region that serves Claude in Amazon Bedrock, for example `us-east-1` or `us-west-2`.
-- Bedrock console → **Model access** → request/enable **Claude Sonnet 5.5**
-  (model id `anthropic.claude-sonnet-5-5`).
+- Use **`us-east-1`** with **Claude Sonnet 5** (model id `anthropic.claude-sonnet-5`). As of
+  December 2026 it's the only commercial US region that serves Sonnet 5 on `bedrock-mantle`.
+- **Don't use Claude Sonnet 5.5 here.** On `bedrock-mantle` AWS offers it only in GovCloud West,
+  so in `us-east-1` the endpoint answers that the model "does not exist". The Bedrock model
+  catalog still shows it, because the catalog covers the separate `bedrock-runtime` endpoint.
+  Check the model cards before changing model or region:
+  [Sonnet 5](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-5.html),
+  [Sonnet 5.5](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-5-5.html).
+- There's no model to switch on: AWS retired the **Model access** page, and models enable on
+  first use. Anthropic models need a one-time use-case form per account (or once in the
+  organization's management account). If it's missing, open the model from the Bedrock console's
+  **Model catalog** and submit it.
 
 ## 3. Turn data retention off (`none`) on `bedrock-mantle`
 
@@ -39,14 +48,20 @@ curl -X PUT https://bedrock-mantle.us-east-1.api.aws/v1/data_retention \
   -d '{ "mode": "none" }'
 ```
 
+Run the same command without `-X PUT`, the `content-type` header and `-d` to check it. It should
+return `"mode":"none"`. The setting covers everyone who uses `bedrock-mantle` in that account and
+region, and models that require retention (such as Claude Fable 5) are unavailable under `none`.
+Sonnet 5 works with it.
+
 Source: https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html
 
 ## 4. Create a least-privilege identity for the app
 
 Create an IAM identity used **only** by this app:
 
-- **Allow** only `bedrock-mantle:CreateInference`. In the IAM policy editor, scope the
-  resource to the Claude Sonnet 5.5 model in your region if the editor offers it.
+- **Allow** only `bedrock-mantle:CreateInference`, on the account's default project in
+  `us-east-1`, and only for Claude Sonnet 5. This action has no model ARN, so the model is
+  limited with the `bedrock-mantle:Model` condition key.
 - **Deny** `bedrock-mantle:CallWithBearerToken` (the app signs with SigV4 and never uses
   Bedrock API keys; the code also ignores `AWS_BEARER_TOKEN_BEDROCK`).
 - No other Bedrock, S3 or IAM permissions.
@@ -55,13 +70,20 @@ Create an IAM identity used **only** by this app:
 {
   "Version": "2012-10-17",
   "Statement": [
-    { "Sid": "CardReaderInference", "Effect": "Allow", "Action": "bedrock-mantle:CreateInference", "Resource": "*" },
+    {
+      "Sid": "CardReaderInference",
+      "Effect": "Allow",
+      "Action": "bedrock-mantle:CreateInference",
+      "Resource": "arn:aws:bedrock-mantle:us-east-1:<ACCOUNT_ID>:project/default",
+      "Condition": { "StringEquals": { "bedrock-mantle:Model": "anthropic.claude-sonnet-5" } }
+    },
     { "Sid": "NoBearerTokens", "Effect": "Deny", "Action": "bedrock-mantle:CallWithBearerToken", "Resource": "*" }
   ]
 }
 ```
 
-Replace `"*"` in the Allow statement with the model's ARN once the IAM editor shows it.
+Replace `<ACCOUNT_ID>` with the 12-digit AWS account ID. If you change the model or region later,
+change this policy too, or the calls are denied.
 
 Credentials:
 - **Local dev (your Mac):** an IAM user with this policy and an access key. Put the key in
@@ -91,8 +113,11 @@ EXTRACTION_PROVIDER=bedrock          # the default; "anthropic" is for demo data
 AWS_REGION=us-east-1                 # the region from step 2
 AWS_ACCESS_KEY_ID=...                # from step 4 (dev only)
 AWS_SECRET_ACCESS_KEY=...
-# BEDROCK_EXTRACTION_MODEL=anthropic.claude-sonnet-5-5   # optional override
+BEDROCK_EXTRACTION_MODEL=anthropic.claude-sonnet-5   # required: the code's default is Sonnet 5.5
 ```
+
+Set `BEDROCK_EXTRACTION_MODEL` everywhere the app runs, Vercel included. Without it the app asks
+for Sonnet 5.5, which this endpoint doesn't serve in `us-east-1` (see step 2).
 
 `ANTHROPIC_API_KEY` is no longer used by the card reader unless `EXTRACTION_PROVIDER=anthropic`.
 
