@@ -4,6 +4,8 @@ import { ArrowRight, Phone, Siren } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
 import type { SymptomsData } from "@/lib/parse/symptoms";
 import type { TestLookup } from "@/app/api/tests/route";
+import { booking } from "@/lib/booking/store";
+import { useVersion } from "@/lib/version";
 import { DraftContext, Field, Missing } from "./shared";
 import type { CardProps } from "./types";
 
@@ -13,6 +15,7 @@ type Row = { name: string; checks: string | null; fasting?: boolean };
 
 export function SymptomsCard({ data, interactive, text }: CardProps<SymptomsData>) {
   const draft = useContext(DraftContext);
+  const version = useVersion();
   const [lookup, setLookup] = useState<TestLookup | null>(null);
 
   // Once committed (not while a ghost preview), swap the hand-curated list for
@@ -98,7 +101,13 @@ export function SymptomsCard({ data, interactive, text }: CardProps<SymptomsData
                 type="button"
                 disabled={!interactive || !draft}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => draft?.replace(`book a ${test.name.toLowerCase()}`)}
+                onClick={() => {
+                  if (version === "original") return draft?.replace(`book a ${test.name.toLowerCase()}`);
+                  // New flow: Book goes to the "near me" lab finder for this test.
+                  const phrase = `${test.name.toLowerCase()} lab near me`;
+                  booking.set(phrase, { test: test.name, company: null, where: null });
+                  draft?.go("findlab", phrase);
+                }}
                 className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-[13px] font-medium transition-colors hover:bg-secondary disabled:opacity-50"
                 style={{ borderColor: LF, color: LF }}
                 aria-label={`Book a ${test.name}`}

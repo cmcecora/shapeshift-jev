@@ -97,7 +97,7 @@ export function decide(mem: DecideMemory, result: IntentResult, text: string): D
     const current = prev.intent;
     const top = result.intent.value;
     const topConf = result.intent.confidence;
-    const currentP = result.intent.probabilities[current] ?? 0;
+    const currentP = result.intent.probabilities[current as IntentKey] ?? 0;
 
     if (top === current) return { ui: prev, challenger: null, forcedText: null };
 
