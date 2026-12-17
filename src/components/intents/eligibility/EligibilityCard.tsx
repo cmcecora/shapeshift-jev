@@ -128,12 +128,13 @@ export function EligibilityCard({ data, interactive, text }: CardProps<Eligibili
     // Sent here from checkout's Insurance choice: go back to checkout to finish.
     const from = booking.get(text);
     if (from?.fromCheckout) {
-      const back = { ...from, insurance, fromCheckout: Boolean(insurance) };
+      const phone = formState.phone || from.phone;
+      const back = { ...from, insurance, fromCheckout: Boolean(insurance), phone };
       const phrase = checkoutPhrase(back);
       booking.set(phrase, back);
       return draft.go("payment", phrase);
     }
-    const ctx = { test: data.tests.length === 1 ? data.tests[0] : null, company: null, where: null, insurance };
+    const ctx = { test: data.tests.length === 1 ? data.tests[0] : null, company: null, where: null, insurance, phone: formState.phone || undefined };
     const phrase = questionnairePhrase(ctx);
     booking.set(phrase, ctx);
     draft.go("questionnaire", phrase);

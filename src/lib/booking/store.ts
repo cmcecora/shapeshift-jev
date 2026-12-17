@@ -16,6 +16,8 @@ export type BookingContext = {
   insurance?: { carrier: string; memberId: string; holder: string };
   /** Checkout sent the person to the eligibility check (Insurance + Continue); come back to it after. */
   fromCheckout?: boolean;
+  /** Phone typed on the eligibility screen, prefilled into the checkout account. */
+  phone?: string;
 };
 
 const byText = new Map<string, BookingContext>();

@@ -36,7 +36,9 @@ export function useInsuranceForm(data: EligibilityData) {
   const [memberId, setMemberId] = useSeeded(data.memberId ?? "");
   const [other, setOther] = useSeeded(data.otherCarrier ?? "");
   const [group, setGroup] = useState("");
-  return { view, setView, carrier, setCarrier, other, setOther, holder, setHolder, memberId, setMemberId, group, setGroup };
+  // Typed on the phone/QR screen; the new checkout reuses it for the account's mobile number.
+  const [phone, setPhone] = useState("");
+  return { view, setView, carrier, setCarrier, other, setOther, holder, setHolder, memberId, setMemberId, group, setGroup, phone, setPhone };
 }
 export type InsuranceForm = ReturnType<typeof useInsuranceForm>;
 
@@ -123,6 +125,7 @@ function CaptureView({ form, skipLabel }: { form: InsuranceForm; skipLabel?: str
         }}
         onSkip={() => form.setView("upload")}
         skipLabel={skipLabel}
+        onPhoneChange={form.setPhone}
       />
     </FlowScreen>
   );

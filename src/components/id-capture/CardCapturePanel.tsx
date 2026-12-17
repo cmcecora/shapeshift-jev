@@ -60,9 +60,12 @@ export type CardCapturePanelProps = {
   onSkip?: () => void;
   /** Text of the escape link under every phase. Defaults to "Enter insurance info manually". */
   skipLabel?: string;
+  /** Called as the phone number is typed, so later steps can reuse it. */
+  onPhoneChange?: (phone: string) => void;
 };
 
 const SkipLabel = React.createContext("Enter insurance info manually");
+const PhoneChange = React.createContext<((phone: string) => void) | undefined>(undefined);
 
 type Phase = "phone" | "otp" | "handshake" | "review" | "done";
 
@@ -227,6 +230,7 @@ function PhoneSubA({
   onSession: (token: string, devBypassActive: boolean, phone: string) => void;
   onSkip: () => void;
 }) {
+  const onPhoneChange = React.useContext(PhoneChange);
   const [phone, setPhone] = React.useState("");
   const [sending, setSending] = React.useState(false);
   const [sendError, setSendError] = React.useState<string | null>(null);
@@ -275,7 +279,11 @@ function PhoneSubA({
             inputMode="tel"
             placeholder="(555) 123-4567"
             value={phone}
-            onChange={(e) => setPhone(formatPhone(e.target.value))}
+            onChange={(e) => {
+              const next = formatPhone(e.target.value);
+              setPhone(next);
+              onPhoneChange?.(next);
+            }}
             aria-invalid={sendError ? true : undefined}
             aria-describedby={sendError ? "capture-phone-error" : undefined}
             className="tabular-nums"
@@ -1313,6 +1321,7 @@ export function CardCapturePanel({
   onComplete,
   onSkip,
   skipLabel = "Enter insurance info manually",
+  onPhoneChange,
 }: CardCapturePanelProps) {
   const [phase, setPhase] = React.useState<Phase>("phone");
   const [token, setToken] = React.useState<string | null>(null);
@@ -1356,6 +1365,7 @@ export function CardCapturePanel({
 
   return (
     <SkipLabel.Provider value={skipLabel}>
+    <PhoneChange.Provider value={onPhoneChange}>
     <FlowFocus.Provider value={flowFocus}>
       {/* One phase at a time, with the card's fade-through; the card's AutoHeight springs the height. */}
       <AnimatePresence mode="wait">
@@ -1443,6 +1453,7 @@ export function CardCapturePanel({
         ) : null}
       </AnimatePresence>
     </FlowFocus.Provider>
+    </PhoneChange.Provider>
     </SkipLabel.Provider>
   );
 }

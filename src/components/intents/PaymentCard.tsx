@@ -35,7 +35,13 @@ export function PaymentCard({ data, interactive, text }: CardProps<PaymentData>)
   const draft = useContext(DraftContext);
   const ctx = isNew ? booking.get(text) : null;
   const account = useAccount();
-  const [details, setDetails] = useState<AccountDraft>(EMPTY_ACCOUNT);
+  // A phone typed during the eligibility check starts the account's mobile number.
+  // Reuse what the eligibility check already asked: the phone typed there, and the card holder's name (editable).
+  const holder = ctx?.insurance?.holder.trim() ?? "";
+  const [details, setDetails] = useState<AccountDraft>(() => {
+    const [firstName = "", ...rest] = holder.split(/\s+/).filter(Boolean);
+    return { ...EMPTY_ACCOUNT, firstName, lastName: rest.join(" "), phone: ctx?.phone ? formatPhone(ctx.phone) : "" };
+  });
   const [working, setWorking] = useState(false);
   const [created, setCreated] = useState<{ account: Account; isNewAccount: boolean } | null>(null);
   const accountOk = !isNew || account !== null || accountDraftOk(details);
@@ -318,7 +324,7 @@ export function PaymentCard({ data, interactive, text }: CardProps<PaymentData>)
       {at === "Sign and confirm" && (
         <>
           <Field index={0} className="flex flex-col gap-4">
-            <SignaturePad onChange={setSigned} />
+            <SignaturePad onChange={setSigned} defaultName={holder} />
             {plan === "self_pay" && (
               <Check checked={terms} onChange={setTerms}>
                 I acknowledge and accept the <Ref>Self-Pay Terms</Ref>.
@@ -445,9 +451,10 @@ function Ref({ children }: { children: ReactNode }) {
   return <span style={{ color: STRIPE }}>{children}</span>;
 }
 
-function SignaturePad({ onChange }: { onChange: (signed: boolean) => void }) {
-  const [tab, setTab] = useState<"draw" | "type">("draw");
-  const [typed, setTyped] = useState("");
+function SignaturePad({ onChange, defaultName = "" }: { onChange: (signed: boolean) => void; defaultName?: string }) {
+  // With a known name (the card holder), start on Type Signature, filled in and editable.
+  const [tab, setTab] = useState<"draw" | "type">(defaultName ? "type" : "draw");
+  const [typed, setTyped] = useState(defaultName);
   const [drawn, setDrawn] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
