@@ -7,6 +7,7 @@ import { matchCarrier } from "@/lib/carriers";
 import { CARRIERS } from "@/lib/parse/insurance";
 import { ContinueButton, FlowItem, FlowScreen } from "../shared";
 import { UploadSlot } from "../UploadSlot";
+import { CardReadConsent } from "./CardReadConsent";
 import { canContinueManual } from "./flow";
 import type { InsuranceError, InsuranceForm } from "./InsuranceStep";
 
@@ -80,13 +81,31 @@ export function UploadImagesView({ form, error, onSelfPay, onManual, onContinue 
     if (x.group && !form.group.trim()) form.setGroup(x.group);
   };
 
-  const scan = (side: "front" | "back") => async (file: File) => {
+  // Photos go to the extraction service only after the person opts in. Until then they're kept
+  // here, so ticking the box later reads the ones already added.
+  const consent = form.readConsent;
+  const [files, setFiles] = useState<Record<"front" | "back", File | null>>({ front: null, back: null });
+
+  const read = async (side: "front" | "back", file: File) => {
     setScans((s) => ({ ...s, [side]: { status: "reading" } }));
     try {
       apply(await extractCard(file));
       setScans((s) => ({ ...s, [side]: { status: "done" } }));
     } catch (e) {
       setScans((s) => ({ ...s, [side]: { status: "error", message: e instanceof Error ? e.message : String(e) } }));
+    }
+  };
+  const scan = (side: "front" | "back") => (file: File) => {
+    setFiles((f) => ({ ...f, [side]: file }));
+    if (consent) void read(side, file);
+    else setScans((s) => ({ ...s, [side]: null }));
+  };
+  const changeConsent = (v: boolean) => {
+    form.setReadConsent(v);
+    if (!v) return;
+    for (const side of ["front", "back"] as const) {
+      const file = files[side];
+      if (file && !scans[side]) void read(side, file);
     }
   };
 
@@ -107,6 +126,10 @@ export function UploadImagesView({ form, error, onSelfPay, onManual, onContinue 
         <UploadSlot label="Back of card" prompt="Tap to add the back" info="The side with claims addresses and phone numbers." onChange={setBack} onFile={scan("back")} />
       </FlowItem>
 
+      <FlowItem>
+        <CardReadConsent checked={consent} onChange={changeConsent} />
+      </FlowItem>
+
       {anyPhoto && (
         <FlowItem className="border-border bg-secondary/50 flex flex-col gap-3 rounded-xl border p-4">
           <div className="flex items-center justify-between gap-2">
@@ -118,7 +141,11 @@ export function UploadImagesView({ form, error, onSelfPay, onManual, onContinue 
                 <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden /> Reading your card…
               </span>
             ) : (
-              !failed && <span className="text-muted-foreground text-[12px]">Check these against your card</span>
+              !failed && (
+                <span className="text-muted-foreground text-[12px]">
+                  {consent ? "Check these against your card" : "Type these from your card"}
+                </span>
+              )
             )}
           </div>
           {failed && (

@@ -38,7 +38,10 @@ export function useInsuranceForm(data: EligibilityData) {
   const [group, setGroup] = useState("");
   // Typed on the phone/QR screen; the new checkout reuses it for the account's mobile number.
   const [phone, setPhone] = useState("");
-  return { view, setView, carrier, setCarrier, other, setOther, holder, setHolder, memberId, setMemberId, group, setGroup, phone, setPhone };
+  // The person's opt-in to the AI reading their card/ID photos (new version only), shared by the
+  // phone/QR screen and the upload screen so it's asked once.
+  const [readConsent, setReadConsent] = useState(false);
+  return { view, setView, carrier, setCarrier, other, setOther, holder, setHolder, memberId, setMemberId, group, setGroup, phone, setPhone, readConsent, setReadConsent };
 }
 export type InsuranceForm = ReturnType<typeof useInsuranceForm>;
 
@@ -126,6 +129,7 @@ function CaptureView({ form, skipLabel }: { form: InsuranceForm; skipLabel?: str
         onSkip={() => form.setView("upload")}
         skipLabel={skipLabel}
         onPhoneChange={form.setPhone}
+        consent={skipLabel !== undefined ? { checked: form.readConsent, onChange: form.setReadConsent } : undefined}
       />
     </FlowScreen>
   );
