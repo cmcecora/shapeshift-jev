@@ -39,10 +39,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { get } from "@vercel/blob";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
-// shapeshift-jev port: this repo has no shared model-constants module, so the
-// pinned extraction model lives here (was `TIER2_MODEL` in body-part-dir's
-// src/lib/content/model-constants.ts — same value, D-05).
-const TIER2_MODEL = "claude-sonnet-5-5";
+// The model and client (Claude in Amazon Bedrock by default) live in vision-client.ts.
+import { getVisionClient, visionModel } from "./vision-client";
 
 import { markExtractionComplete } from "./handoff";
 import { prepareImageForVision } from "./heic";
@@ -215,22 +213,6 @@ const ERROR_MESSAGES: Record<ExtractionErrorCode, string> = {
   INTERNAL: "Something went wrong during extraction. Try again.",
 };
 
-let _client: Anthropic | null = null;
-
-/**
- * Lazy singleton (otp.ts convention): a missing env var must never crash
- * module load or unrelated routes, and the error names the var only.
- */
-export function getAnthropicClient(): Anthropic {
-  if (_client) return _client;
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    throw new Error("ANTHROPIC_API_KEY not configured");
-  }
-  _client = new Anthropic({ apiKey });
-  return _client;
-}
-
 function describeImageRoles(images: InputImage[]): string {
   const labels: Record<DocKind, string> = {
     drivers_license: "driver's license",
@@ -245,15 +227,15 @@ function describeImageRoles(images: InputImage[]): string {
 
 /**
  * One messages.create with N inline-base64 image blocks + one text block,
- * constrained to the extraction schema (EXTR-01, EXTR-06). The model id is
- * this repo's pinned TIER2_MODEL, never a hardcoded copy (D-05).
+ * constrained to the extraction schema (EXTR-01, EXTR-06). The client and
+ * model id come from vision-client.ts (Bedrock by default).
  */
 export async function extractFromImages(
   images: InputImage[],
 ): Promise<Anthropic.Message> {
-  const client = getAnthropicClient();
+  const client = getVisionClient();
   return client.messages.create({
-    model: TIER2_MODEL,
+    model: visionModel(),
     max_tokens: 2048,
     system: EXTRACTION_SYSTEM_PROMPT,
     messages: [
@@ -511,7 +493,7 @@ export async function runExtractionJob(
 
   const [job] = await db
     .insert(schema.idCaptureExtractionJobs)
-    .values({ sessionId, status: "pending", model: TIER2_MODEL })
+    .values({ sessionId, status: "pending", model: visionModel() })
     .returning();
 
   let result: ExtractionJobResult;

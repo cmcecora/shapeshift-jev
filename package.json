@@ -13,6 +13,7 @@
     "check": "bun run typecheck && bun run lint && bun test"
   },
   "dependencies": {
+    "@anthropic-ai/bedrock-sdk": "^1.4.0",
     "@anthropic-ai/sdk": "^1.18.0",
     "@neondatabase/serverless": "^1.2.2",
     "@typesafe-ai/sdk": "^0.6.0",

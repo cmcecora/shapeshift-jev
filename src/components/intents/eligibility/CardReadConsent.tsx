@@ -4,14 +4,17 @@ import { useId } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 
 /**
- * Opt-in shown before card or ID photos go to the extraction service (Anthropic's API).
- * Consent is about transparency: it does not replace the business associate agreements
- * HIPAA needs with each vendor that handles these images (Anthropic, Vercel Blob, Neon, Twilio).
+ * Opt-in shown before card or ID photos go to the extraction service: Claude in Amazon
+ * Bedrock (src/lib/id-capture/vision-client.ts), under LabFinder's AWS BAA. Consent is about
+ * transparency: it does not replace the business associate agreements HIPAA needs with each
+ * vendor that handles these images (AWS, Vercel Blob, Neon, Twilio).
+ * Keep this wording true to the setup in docs/bedrock-hipaa-setup.md.
  */
+const HOW =
+  "are read by an AI model (Claude) that runs in our secure Amazon Web Services (AWS) account, to fill in the form. They're used only for this booking, and aren't shared with the AI's maker or used to train AI models.";
 export const CARD_READ_NOTICE = {
-  card: "Photos of your insurance card are sent securely to our AI service provider, Anthropic, to read your carrier, name and member ID and fill in the form. They're used only for this booking and aren't used to train AI models.",
-  documents:
-    "Photos of your driver's license and insurance card are sent securely to our AI service provider, Anthropic, to read your details and fill in the form. They're used only for this booking and aren't used to train AI models.",
+  card: `Photos of your insurance card ${HOW}`,
+  documents: `Photos of your driver's license and insurance card ${HOW}`,
 } as const;
 
 export function CardReadConsent({
